@@ -1,0 +1,270 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'udaffoe@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidSlug(val, maxLen) {
+      return isValidString(val, 1, maxLen) && val.matches('^[a-z0-9-]+$');
+    }
+
+    function isValidUrlLike(val) {
+      return isValidString(val, 1, 1000) && (
+        val.matches('^https://.+') ||
+        val.matches('^http://.+') ||
+        val.matches('^/.+')
+      );
+    }
+
+    function isValidStringList(arr, minLen, maxLen) {
+      return arr is list
+        && arr.size() >= minLen
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 1000));
+    }
+
+    // Entity validation blueprints
+    function isValidProduct(data) {
+      return isValidString(data.name, 1, 120)
+        && isValidSlug(data.slug, 120)
+        && isValidString(data.description, 1, 2000)
+        && (data.price is number) && data.price > 0 && data.price <= 100000000
+        && data.category in ['Graphic Tees', 'Hoodies', 'Bottoms', 'Accessories', 'Outerwear', 'Sets']
+        && isValidStringList(data.collectionIds, 0, 10)
+        && isValidStringList(data.sizes, 1, 10)
+        && isValidStringList(data.colors, 0, 10)
+        && data.status in ['In Stock', 'Preorder', 'Sold Out', 'Limited Run']
+        && isValidStringList(data.images, 1, 8)
+        && isValidUrlLike(data.images[0])
+        && data.featured is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidString(data.ownerId, 1, 128);
+    }
+
+    function isValidCollection(data) {
+      return isValidString(data.name, 1, 80)
+        && isValidSlug(data.slug, 80)
+        && isValidString(data.description, 1, 600)
+        && isValidUrlLike(data.bannerImage)
+        && data.featured is bool
+        && (data.sortOrder is number) && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidString(data.ownerId, 1, 128);
+    }
+
+    function isValidStyleInspo(data) {
+      return isValidString(data.title, 1, 100)
+        && isValidString(data.caption, 1, 600)
+        && isValidUrlLike(data.image)
+        && isValidString(data.stylingNotes, 0, 600)
+        && isValidString(data.location, 0, 80)
+        && isValidStringList(data.linkedProductIds, 0, 8)
+        && (data.sortOrder is number) && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidString(data.ownerId, 1, 128);
+    }
+
+    function isValidSiteSettings(data) {
+      return isValidString(data.brandName, 1, 60)
+        && isValidString(data.slogan, 1, 120)
+        && isValidString(data.heroHeadline, 1, 120)
+        && isValidString(data.heroSubcopy, 1, 400)
+        && isValidUrlLike(data.heroImage)
+        && isValidString(data.announcementText, 1, 220)
+        && data.announcementEnabled is bool
+        && isValidString(data.aboutHeading, 1, 120)
+        && isValidString(data.aboutBody, 1, 2000)
+        && isValidString(data.whatsappNumber, 7, 24)
+        && isValidString(data.instagramHandle, 1, 60)
+        && isValidString(data.supportEmail, 3, 120)
+        && isValidString(data.locationText, 1, 120)
+        && data.updatedAt is timestamp
+        && isValidString(data.ownerId, 1, 128);
+    }
+
+    // Admin registry (server/console managed only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (
+        (isVerifiedUser() && request.auth.uid == adminUid) || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Public catalog: Products
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && incoming().keys().hasAll([
+          'name', 'slug', 'description', 'price', 'category',
+          'collectionIds', 'sizes', 'colors', 'status', 'images',
+          'featured', 'createdAt', 'updatedAt', 'ownerId'
+        ])
+        && incoming().keys().hasOnly([
+          'name', 'slug', 'description', 'price', 'category',
+          'collectionIds', 'sizes', 'colors', 'status', 'images',
+          'featured', 'createdAt', 'updatedAt', 'ownerId'
+        ])
+        && isValidProduct(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'slug', 'description', 'price', 'category',
+          'collectionIds', 'sizes', 'colors', 'status', 'images',
+          'featured', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Public catalog: Collections
+    match /collections/{collectionId} {
+      allow get: if isValidId(collectionId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(collectionId)
+        && incoming().keys().hasAll([
+          'name', 'slug', 'description', 'bannerImage',
+          'featured', 'sortOrder', 'createdAt', 'updatedAt', 'ownerId'
+        ])
+        && incoming().keys().hasOnly([
+          'name', 'slug', 'description', 'bannerImage',
+          'featured', 'sortOrder', 'createdAt', 'updatedAt', 'ownerId'
+        ])
+        && isValidCollection(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(collectionId)
+        && isValidCollection(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'slug', 'description', 'bannerImage',
+          'featured', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(collectionId);
+    }
+
+    // Public editorial gallery: Style Inspo
+    match /styleInspo/{lookId} {
+      allow get: if isValidId(lookId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(lookId)
+        && incoming().keys().hasAll([
+          'title', 'caption', 'image', 'stylingNotes', 'location',
+          'linkedProductIds', 'sortOrder', 'createdAt', 'updatedAt', 'ownerId'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'caption', 'image', 'stylingNotes', 'location',
+          'linkedProductIds', 'sortOrder', 'createdAt', 'updatedAt', 'ownerId'
+        ])
+        && isValidStyleInspo(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(lookId)
+        && isValidStyleInspo(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'caption', 'image', 'stylingNotes', 'location',
+          'linkedProductIds', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(lookId);
+    }
+
+    // Public storefront configuration (single document 'main')
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && incoming().keys().hasAll([
+          'brandName', 'slogan', 'heroHeadline', 'heroSubcopy', 'heroImage',
+          'announcementText', 'announcementEnabled', 'aboutHeading', 'aboutBody',
+          'whatsappNumber', 'instagramHandle', 'supportEmail', 'locationText',
+          'updatedAt', 'ownerId'
+        ])
+        && incoming().keys().hasOnly([
+          'brandName', 'slogan', 'heroHeadline', 'heroSubcopy', 'heroImage',
+          'announcementText', 'announcementEnabled', 'aboutHeading', 'aboutBody',
+          'whatsappNumber', 'instagramHandle', 'supportEmail', 'locationText',
+          'updatedAt', 'ownerId'
+        ])
+        && isValidSiteSettings(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidSiteSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'slogan', 'heroHeadline', 'heroSubcopy', 'heroImage',
+          'announcementText', 'announcementEnabled', 'aboutHeading', 'aboutBody',
+          'whatsappNumber', 'instagramHandle', 'supportEmail', 'locationText',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

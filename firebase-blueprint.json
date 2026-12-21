@@ -1,0 +1,350 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A streetwear garment or accessory listed in the ODD. FITS catalog.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of the product.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "slug": {
+          "type": "string",
+          "description": "URL-friendly product slug.",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Editorial description, fabric weight, and fit notes.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in Nigerian Naira (NGN)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Graphic Tees", "Hoodies", "Bottoms", "Accessories", "Outerwear", "Sets"],
+          "description": "Clothing category for storefront filtering."
+        },
+        "collectionIds": {
+          "type": "array",
+          "description": "Assigned collection document IDs (max 10)."
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Available sizes (max 10)."
+        },
+        "colors": {
+          "type": "array",
+          "description": "Available colour variations (max 10)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["In Stock", "Preorder", "Sold Out", "Limited Run"],
+          "description": "Inventory or preorder status."
+        },
+        "images": {
+          "type": "array",
+          "description": "Product image URLs (1 to 8)."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the item is highlighted on the homepage."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the admin who created this product.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "name",
+        "slug",
+        "description",
+        "price",
+        "category",
+        "collectionIds",
+        "sizes",
+        "colors",
+        "status",
+        "images",
+        "featured",
+        "createdAt",
+        "updatedAt",
+        "ownerId"
+      ]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "A curated clothing drop or category collection.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "bannerImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "name",
+        "slug",
+        "description",
+        "bannerImage",
+        "featured",
+        "sortOrder",
+        "createdAt",
+        "updatedAt",
+        "ownerId"
+      ]
+    },
+    "StyleInspoLook": {
+      "title": "StyleInspoLook",
+      "description": "An editorial streetwear outfit look displayed on the Style Inspo gallery.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "stylingNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "linkedProductIds": {
+          "type": "array"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "title",
+        "caption",
+        "image",
+        "stylingNotes",
+        "location",
+        "linkedProductIds",
+        "sortOrder",
+        "createdAt",
+        "updatedAt",
+        "ownerId"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Brand copy, hero campaign banner, announcement bar, and contact configuration.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "slogan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "heroHeadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "heroSubcopy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "heroImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "announcementText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "announcementEnabled": {
+          "type": "boolean"
+        },
+        "aboutHeading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "aboutBody": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "instagramHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "supportEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "locationText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "brandName",
+        "slogan",
+        "heroHeadline",
+        "heroSubcopy",
+        "heroImage",
+        "announcementText",
+        "announcementEnabled",
+        "aboutHeading",
+        "aboutBody",
+        "whatsappNumber",
+        "instagramHandle",
+        "supportEmail",
+        "locationText",
+        "updatedAt",
+        "ownerId"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicitly authorized administrator UID marker.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront catalog products; writeable only by verified admins."
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/Collection" },
+      "description": "Public storefront clothing collections; writeable only by verified admins."
+    },
+    "/styleInspo/{lookId}": {
+      "schema": { "$ref": "#/entities/StyleInspoLook" },
+      "description": "Public editorial Style Inspo gallery looks; writeable only by verified admins."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public brand/hero/announcement settings (doc id 'main'); writeable only by verified admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Protected list of additional administrator UIDs; read only by self or admin, no client writes."
+    }
+  }
+}

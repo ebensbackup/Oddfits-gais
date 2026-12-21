@@ -1,0 +1,277 @@
+import type { Collection, Product, SiteSettings, StyleInspoLook } from '../types/store';
+
+export const STUDIO_ASSETS = {
+  hero: '/src/assets/images/hero_campaign_odd_fits_1797812216190.jpg',
+  graphicTee: '/src/assets/images/product_graphic_tee_black_1797812216177.jpg',
+  creamHoodie: '/src/assets/images/product_oversized_hoodie_cream_1797812217041.jpg',
+  cargoTrouser: '/src/assets/images/product_cargo_trousers_charcoal_1797812217056.jpg',
+  accessories: '/src/assets/images/product_accessories_drop_1797812218306.jpg',
+  editorialLook: '/src/assets/images/style_inspo_editorial_look_1797812217513.jpg',
+} as const;
+
+export const STUDIO_ASSET_OPTIONS = [
+  { label: 'Campaign Courtyard (Hero)', url: STUDIO_ASSETS.hero },
+  { label: 'Washed Black Graphic Tee', url: STUDIO_ASSETS.graphicTee },
+  { label: 'Heavyweight Cream Hoodie', url: STUDIO_ASSETS.creamHoodie },
+  { label: 'Charcoal Cargo Trousers', url: STUDIO_ASSETS.cargoTrouser },
+  { label: 'Cap, Tote & Shades Still Life', url: STUDIO_ASSETS.accessories },
+  { label: 'Brutalist Arch Street Look', url: STUDIO_ASSETS.editorialLook },
+];
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  brandName: 'ODD. FITS',
+  slogan: 'Wear Different. Stay Odd.',
+  heroHeadline: 'Built Outside The Standard.',
+  heroSubcopy:
+    'Heavyweight oversized silhouettes, raw graphic tees, and utilitarian staples crafted for people who refuse to blend in.',
+  heroImage: STUDIO_ASSETS.hero,
+  announcementText:
+    'Drop 04: Concrete Form is live — Worldwide & nationwide delivery · Order directly on WhatsApp +234 814 659 3655 · Preorder slots open on Cream Fleece Hoodie',
+  announcementEnabled: true,
+  aboutHeading: 'Fashion does not have to follow conventional rules.',
+  aboutBody:
+    'ODD. FITS started with a simple conviction: everyday uniforms are forgettable. Designed with sharp drop-shoulder proportions, dense 280gsm cotton jerseys, and unapologetic graphic expression, every piece is produced in deliberate runs so your fit never feels copied. Whether layered on concrete streets or stripped back to a single statement tee, the rule stays the same — wear different, stay odd.',
+  whatsappNumber: '+234 814 659 3655',
+  instagramHandle: '@de_new_eben',
+  supportEmail: 'hello@oddfits.ng',
+  locationText: 'Jos, Nigeria · Nationwide & International Delivery',
+};
+
+export const DEFAULT_COLLECTIONS: Collection[] = [
+  {
+    id: 'new-arrivals',
+    name: 'New Arrivals',
+    slug: 'new-arrivals',
+    description:
+      'Latest pieces from Drop 04 — heavyweight washed cotton, architectural cargo cuts, and high-contrast screenprints.',
+    bannerImage: STUDIO_ASSETS.hero,
+    featured: true,
+    sortOrder: 1,
+  },
+  {
+    id: 'graphic-tees',
+    name: 'Graphic Tees',
+    slug: 'graphic-tees',
+    description:
+      'Boxy 280gsm cotton tees printed in cream and signal orange-red inks with wide collars and dropped seams.',
+    bannerImage: STUDIO_ASSETS.graphicTee,
+    featured: true,
+    sortOrder: 2,
+  },
+  {
+    id: 'oversized-fits',
+    name: 'Oversized Fits',
+    slug: 'oversized-fits',
+    description:
+      'Engineered drape across plush hoodies, structured trousers, and layering essentials cut generously for movement.',
+    bannerImage: STUDIO_ASSETS.creamHoodie,
+    featured: true,
+    sortOrder: 3,
+  },
+  {
+    id: 'best-sellers',
+    name: 'Best Sellers',
+    slug: 'best-sellers',
+    description:
+      'Core ODD. FITS signatures requested every week — restocked in strictly limited batches.',
+    bannerImage: STUDIO_ASSETS.cargoTrouser,
+    featured: true,
+    sortOrder: 4,
+  },
+  {
+    id: 'accessories',
+    name: 'Accessories',
+    slug: 'accessories',
+    description:
+      'Finish the silhouette with brushed-twill headwear, raw canvas carryalls, and understated street eyewear.',
+    bannerImage: STUDIO_ASSETS.accessories,
+    featured: true,
+    sortOrder: 5,
+  },
+];
+
+export const DEFAULT_PRODUCTS: Product[] = [
+  {
+    id: 'monolith-graphic-tee',
+    name: 'Monolith Abstract Graphic Tee',
+    slug: 'monolith-abstract-graphic-tee',
+    description:
+      'Cut in our signature boxy drop-shoulder block from 280gsm enzyme-washed black cotton. Features an abstract cream and signal orange-red screenprint on the front, high-density ribbed neck collar, and woven interior authenticity label.',
+    price: 38000,
+    category: 'Graphic Tees',
+    collectionIds: ['new-arrivals', 'graphic-tees', 'best-sellers'],
+    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    colors: ['Washed Black', 'Obsidian Ink'],
+    status: 'In Stock',
+    images: [STUDIO_ASSETS.graphicTee, STUDIO_ASSETS.editorialLook, STUDIO_ASSETS.hero],
+    featured: true,
+  },
+  {
+    id: 'offgrid-fleece-hoodie',
+    name: 'Off-Grid Heavyweight Fleece Hoodie',
+    slug: 'off-grid-heavyweight-fleece-hoodie',
+    description:
+      'Constructed in 460gsm plush off-white fleece with double-layered hood structure, contrast black seam overlocking along the shoulder line, kangaroo pocket, and our subtle orange-red woven cuff tab. Generous oversized fit.',
+    price: 75000,
+    category: 'Hoodies',
+    collectionIds: ['new-arrivals', 'oversized-fits', 'best-sellers'],
+    sizes: ['S', 'M', 'L', 'XL'],
+    colors: ['Warm Cream', 'Chalk'],
+    status: 'Preorder',
+    images: [STUDIO_ASSETS.creamHoodie, STUDIO_ASSETS.hero],
+    featured: true,
+  },
+  {
+    id: 'concrete-cargo-trousers',
+    name: 'Concrete Gusset Cargo Trousers',
+    slug: 'concrete-gusset-cargo-trousers',
+    description:
+      'Wide-leg utilitarian trousers tailored from heavy brushed charcoal cotton twill. Built with dimensional bellows knee pockets, matte black snap closures, articulated knee paneling, and signal orange-red bungee toggles at the hems.',
+    price: 68000,
+    category: 'Bottoms',
+    collectionIds: ['new-arrivals', 'oversized-fits', 'best-sellers'],
+    sizes: ['S', 'M', 'L', 'XL'],
+    colors: ['Washed Charcoal', 'Pitch Black'],
+    status: 'Limited Run',
+    images: [STUDIO_ASSETS.cargoTrouser, STUDIO_ASSETS.hero],
+    featured: true,
+  },
+  {
+    id: 'arch-layered-set',
+    name: 'Brutalist Layered Tee & Thermal',
+    slug: 'brutalist-layered-tee-thermal',
+    description:
+      'Street-ready two-tone styling piece pairing a heavyweight black graphic tee over a breathable raw cream long-sleeve jersey base. Engineered for effortless proportion over baggy denim or cargo bottoms.',
+    price: 54000,
+    category: 'Sets',
+    collectionIds: ['new-arrivals', 'graphic-tees', 'oversized-fits'],
+    sizes: ['M', 'L', 'XL', 'XXL'],
+    colors: ['Black / Cream'],
+    status: 'In Stock',
+    images: [STUDIO_ASSETS.editorialLook, STUDIO_ASSETS.graphicTee],
+    featured: true,
+  },
+  {
+    id: 'odd-canvas-carry-tote',
+    name: 'Raw Canvas Utility Tote',
+    slug: 'raw-canvas-utility-tote',
+    description:
+      'Heavy 16oz unbleached cream duck canvas tote reinforced with full-wrap black cotton webbing straps, adjustable crossbody hardware, and matte black interior pocket for daily studio and city carry.',
+    price: 32000,
+    category: 'Accessories',
+    collectionIds: ['accessories', 'new-arrivals'],
+    sizes: ['One Size'],
+    colors: ['Raw Cream / Black'],
+    status: 'In Stock',
+    images: [STUDIO_ASSETS.accessories],
+    featured: true,
+  },
+  {
+    id: 'twill-signal-cap',
+    name: 'Signal Stitch Twill Cap',
+    slug: 'signal-stitch-twill-cap',
+    description:
+      'Six-panel structured matte black brushed-twill cap accented with twin orange-red bar-tack stitches on the crown and curved brim. Finished with tonal metal back buckle adjustment.',
+    price: 22000,
+    category: 'Accessories',
+    collectionIds: ['accessories', 'best-sellers'],
+    sizes: ['One Size'],
+    colors: ['Matte Black'],
+    status: 'In Stock',
+    images: [STUDIO_ASSETS.accessories],
+    featured: true,
+  },
+  {
+    id: 'courtyard-campaign-tee',
+    name: 'Courtyard Boxy Campaign Tee',
+    slug: 'courtyard-boxy-campaign-tee',
+    description:
+      'Relaxed everyday tee drawn from the Jos brutalist courtyard shoot. Cut wide through the chest with slightly cropped hem and dense cotton hand-feel that holds silhouette wash after wash.',
+    price: 36000,
+    category: 'Graphic Tees',
+    collectionIds: ['graphic-tees', 'best-sellers'],
+    sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    colors: ['Jet Black', 'Charcoal'],
+    status: 'In Stock',
+    images: [STUDIO_ASSETS.hero, STUDIO_ASSETS.graphicTee],
+    featured: false,
+  },
+  {
+    id: 'acetate-street-frames',
+    name: 'Narrow Acetate Street Frames',
+    slug: 'narrow-acetate-street-frames',
+    description:
+      'Sharp low-profile dark sunglasses milled from solid matte-polished acetate with smoked UV400 lenses and structured hard travel case.',
+    price: 28000,
+    category: 'Accessories',
+    collectionIds: ['accessories'],
+    sizes: ['One Size'],
+    colors: ['Obsidian Smoke'],
+    status: 'Limited Run',
+    images: [STUDIO_ASSETS.accessories, STUDIO_ASSETS.editorialLook],
+    featured: false,
+  },
+];
+
+export const DEFAULT_STYLE_INSPO: StyleInspoLook[] = [
+  {
+    id: 'look-01-courtyard',
+    title: '01. Concrete Courtyard Duo',
+    caption: 'Oversized washed-black graphic tees anchored with gusset cargo denim and heavy lug soles.',
+    image: STUDIO_ASSETS.hero,
+    stylingNotes: 'Balance wide top drape with structured utility cargos and minimal silver chain layering.',
+    location: 'Terminus Concrete Precinct, Jos',
+    linkedProductIds: ['courtyard-campaign-tee', 'concrete-cargo-trousers'],
+    sortOrder: 1,
+  },
+  {
+    id: 'look-02-monolith',
+    title: '02. Signal Print Focus',
+    caption: 'Cream plaster light brings out the raw orange-red abstract screenprint against enzyme-washed cotton.',
+    image: STUDIO_ASSETS.graphicTee,
+    stylingNotes: 'Worn true-to-size for a boxy drop-shoulder profile; size up for exaggerated length.',
+    location: 'Studio 04, Rayfield, Jos',
+    linkedProductIds: ['monolith-graphic-tee'],
+    sortOrder: 2,
+  },
+  {
+    id: 'look-03-cream-fleece',
+    title: '03. Warm Cream Contrast',
+    caption: 'Heavyweight plush cream fleece set directly against matte obsidian walls for crisp texture separation.',
+    image: STUDIO_ASSETS.creamHoodie,
+    stylingNotes: 'Pair with charcoal bottoms or pitch-black leather footwear to keep the accent cuff tab intentional.',
+    location: 'Bukuru Studio Space, Jos',
+    linkedProductIds: ['offgrid-fleece-hoodie'],
+    sortOrder: 3,
+  },
+  {
+    id: 'look-04-arch-stride',
+    title: '04. Golden Hour Arches',
+    caption: 'Layered graphic tee over cream thermal paired with faded baggy denim and sharp narrow frames.',
+    image: STUDIO_ASSETS.editorialLook,
+    stylingNotes: 'Tuck the belt slightly to frame the layered cream sleeve contrast and heel flash.',
+    location: 'Old Airport Arcade, Jos',
+    linkedProductIds: ['arch-layered-set', 'acetate-street-frames'],
+    sortOrder: 4,
+  },
+  {
+    id: 'look-05-cargo-form',
+    title: '05. Technical Cargo Silhouette',
+    caption: 'Wide charcoal twill pockets with orange-red toggle cords breaking sharply over chunky black derbies.',
+    image: STUDIO_ASSETS.cargoTrouser,
+    stylingNotes: 'Cinch hem toggles loosely for stacked ankles over boots or release flat for straight-leg sweep.',
+    location: 'Studio 04, Rayfield, Jos',
+    linkedProductIds: ['concrete-cargo-trousers'],
+    sortOrder: 5,
+  },
+  {
+    id: 'look-06-accessories',
+    title: '06. Daily Kit Essentials',
+    caption: 'Structured brushed-twill headwear, raw duck canvas carryall, and UV400 acetate frames on travertine.',
+    image: STUDIO_ASSETS.accessories,
+    stylingNotes: 'Cream canvas and matte black hardware anchor every monochrome or graphic fit cleanly.',
+    location: 'Plateau Highlands Studio, Jos',
+    linkedProductIds: ['odd-canvas-carry-tote', 'twill-signal-cap', 'acetate-street-frames'],
+    sortOrder: 6,
+  },
+];

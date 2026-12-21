@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", "Impact", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-cream: #F5F2EB;
+  --color-cream-deep: #EAE4D7;
+  --color-ink: #0D0D0D;
+  --color-charcoal: #171717;
+  --color-accent: #E83D1F;
+  --color-accent-dark: #C83015;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #F5F2EB;
+    color: #0D0D0D;
+    font-family: var(--font-sans);
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #F5F2EB;
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(232, 61, 31, 0.06) 0%, transparent 38%),
+      radial-gradient(circle at 86% 42%, rgba(13, 13, 13, 0.05) 0%, transparent 42%),
+      radial-gradient(circle at 22% 84%, rgba(232, 61, 31, 0.045) 0%, transparent 36%);
+    color: #0D0D0D;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* --- Liquid Glass / iOS 27 Surface System --- */
+.glass-light {
+  background: rgba(255, 253, 249, 0.72);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(13, 13, 13, 0.04),
+    0 18px 40px -22px rgba(13, 13, 13, 0.18),
+    0 2px 6px rgba(13, 13, 13, 0.04);
+}
+
+.glass-nav {
+  background: rgba(245, 242, 235, 0.74);
+  backdrop-filter: blur(26px) saturate(1.55);
+  -webkit-backdrop-filter: blur(26px) saturate(1.55);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 32px -18px rgba(13, 13, 13, 0.25),
+    0 1px 3px rgba(13, 13, 13, 0.06);
+}
+
+.glass-dark {
+  background: rgba(15, 15, 17, 0.56);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 26px 60px -24px rgba(0, 0, 0, 0.65);
+}
+
+.glass-dark-solid {
+  background: rgba(24, 24, 26, 0.72);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 24px 54px -20px rgba(0, 0, 0, 0.55);
+}
+
+.glass-accent {
+  background: linear-gradient(135deg, rgba(238, 72, 42, 0.95) 0%, rgba(212, 48, 20, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 14px 28px -10px rgba(232, 61, 31, 0.52);
+}
+
+.glass-btn-soft {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.glass-btn-soft:active {
+  transform: scale(0.96);
+}
+
+/* --- Animations --- */
+@keyframes marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes fadeSlideUp3D {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(10deg) translate3d(0, 26px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-enter {
+  animation: fadeSlideUp3D 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-enter-delay-1 {
+  opacity: 0;
+  animation: fadeSlideUp3D 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
+}
+
+.animate-enter-delay-2 {
+  opacity: 0;
+  animation: fadeSlideUp3D 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+@keyframes orbDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -18px, 0) scale(1.08);
+  }
+}
+
+.animate-orb-drift {
+  animation: orbDrift 11s ease-in-out infinite;
+}
+
+@keyframes sheenSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0) skewX(-18deg);
+  }
+}
+
+.glass-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  pointer-events: none;
+}
+
+.glass-sheen:hover::after {
+  animation: sheenSweep 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes loaderWipe {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  70% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.loader-curtain {
+  animation: loaderWipe 1.05s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+@keyframes drawerSlideIn {
+  0% {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.drawer-enter {
+  animation: drawerSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pageFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.page-transition {
+  animation: pageFade 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee,
+  .animate-enter,
+  .animate-enter-delay-1,
+  .animate-enter-delay-2,
+  .animate-float-slow,
+  .animate-orb-drift,
+  .loader-curtain,
+  .drawer-enter,
+  .page-transition,
+  .glass-sheen::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
