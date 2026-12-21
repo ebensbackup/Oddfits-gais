@@ -11,6 +11,14 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'udaffoe@gmail.com';
 
+export const ADMIN_EMAILS: readonly string[] = [
+  'ebenezerezekiel247@gmail.com',
+  'ebensbackup@gmail.com',
+  'ebensbackup@icloud.com',
+  'ebenezerezekiel590@gmail.com',
+  'udaffoe@gmail.com',
+];
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

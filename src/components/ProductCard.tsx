@@ -6,6 +6,7 @@ import {
   buildWhatsAppUrl,
   formatNaira,
 } from '../utils/commerce';
+import { isFlatlayAsset } from '../data/seedData';
 import { SafeImage } from './SafeImage';
 import { Tilt3D } from './Tilt3D';
 
@@ -24,29 +25,14 @@ export function ProductCard({
 }: ProductCardProps) {
   const primaryImage = product.images[0];
   const secondaryImage = product.images[1];
+  const primaryIsFlatlay = isFlatlayAsset(primaryImage);
+  const secondaryIsFlatlay = isFlatlayAsset(secondaryImage);
   const isSoldOut = product.status === 'Sold Out';
   const defaultSize = product.sizes[0] || 'Standard';
   const waUrl = buildWhatsAppUrl(
     whatsappNumber,
     buildProductOrderMessage(product, defaultSize, 1, product.colors[0])
   );
-
-  // Differentiate individual pieces cleanly when sharing the curated accessories still-life frame
-  let focalPos = 'center';
-  let focalScaleClass = 'group-hover:scale-105';
-  if (product.slug === 'raw-canvas-utility-tote') {
-    focalPos = '14% 48%';
-    focalScaleClass = 'scale-[1.35] group-hover:scale-[1.42] origin-left';
-  } else if (product.slug === 'signal-stitch-twill-cap') {
-    focalPos = '86% 62%';
-    focalScaleClass = 'scale-[1.55] group-hover:scale-[1.62] origin-right';
-  } else if (product.slug === 'narrow-acetate-street-frames') {
-    focalPos = '45% 64%';
-    focalScaleClass = 'scale-[1.7] group-hover:scale-[1.78]';
-  } else if (product.slug === 'courtyard-boxy-campaign-tee') {
-    focalPos = '56% 24%';
-    focalScaleClass = 'scale-[1.15] group-hover:scale-[1.22]';
-  }
 
   return (
     <Tilt3D
@@ -56,8 +42,8 @@ export function ProductCard({
       className="h-full rounded-[24px]"
     >
       <article className="group flex flex-col h-full glass-light rounded-[24px] p-2.5 transition-shadow duration-300 hover:shadow-[0_28px_56px_-22px_rgba(13,13,13,0.28)]">
-        {/* Nested uniform 3:4 image container (r_inner = 24 - 10 = 14px -> rounded-[15px]) */}
-        <div className="relative aspect-[3/4] overflow-hidden rounded-[15px] bg-[#EAE4D7]">
+        {/* Nested uniform 3:4 studio image well (r_inner = 24 - 10 = 14px -> rounded-[15px]) */}
+        <div className="relative aspect-[3/4] overflow-hidden rounded-[15px] bg-[#EFECE2]">
           <button
             type="button"
             onClick={() => onOpenProduct(product.slug)}
@@ -67,14 +53,21 @@ export function ProductCard({
             <SafeImage
               src={primaryImage}
               alt={product.name}
-              objectPosition={focalPos}
-              className={`w-full h-full object-cover transition-transform duration-700 ease-out ${focalScaleClass}`}
+              objectPosition={primaryIsFlatlay ? 'center' : 'center 20%'}
+              className={`w-full h-full transition-transform duration-700 ease-out ${
+                primaryIsFlatlay
+                  ? 'object-contain p-3 group-hover:scale-[1.04]'
+                  : 'object-cover group-hover:scale-105'
+              }`}
             />
             {secondaryImage && (
               <SafeImage
                 src={secondaryImage}
                 alt={`${product.name} alternate angle`}
-                className="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                objectPosition={secondaryIsFlatlay ? 'center' : 'center 20%'}
+                className={`absolute inset-0 w-full h-full bg-[#EFECE2] opacity-0 transition-opacity duration-500 group-hover:opacity-100 ${
+                  secondaryIsFlatlay ? 'object-contain p-3' : 'object-cover'
+                }`}
               />
             )}
           </button>
@@ -86,7 +79,7 @@ export function ProductCard({
                 ? 'bg-[#0D0D0D]/80 text-white/80 border-white/15'
                 : product.status === 'Preorder' || product.status === 'Limited Run'
                 ? 'bg-[#E83D1F]/90 text-white border-white/25'
-                : 'bg-[#F5F2EB]/85 text-[#0D0D0D] border-white/70'
+                : 'bg-[#F5F2EB]/90 text-[#0D0D0D] border-[#0D0D0D]/10'
             }`}
           >
             {product.status}

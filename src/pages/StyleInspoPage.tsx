@@ -11,6 +11,7 @@ import { formatNaira } from '../utils/commerce';
 import { SafeImage } from '../components/SafeImage';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { Tilt3D } from '../components/Tilt3D';
+import { isFlatlayAsset } from '../data/seedData';
 
 interface StyleInspoPageProps {
   looks: StyleInspoLook[];
@@ -51,7 +52,7 @@ export function StyleInspoPage({
     <div className="page-transition max-w-[1440px] mx-auto px-6 sm:px-8 py-12 lg:py-16">
       <ScrollReveal variant="up" className="pb-8 border-b border-[#0D0D0D]/10 mb-12">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#E83D1F] mb-2">
-          Editorial Lookbook · 6 Streetwear Studies
+          Editorial Lookbook · {looks.length} Streetwear Studies
         </p>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <h1 className="font-display font-extrabold uppercase text-[clamp(2.75rem,5.5vw,5rem)] leading-[0.88] text-[#0D0D0D]">
@@ -63,35 +64,26 @@ export function StyleInspoPage({
         </div>
       </ScrollReveal>
 
-      {/* Editorial 6-image asymmetric magazine grid */}
+      {/* Editorial balanced magazine grid */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-7">
         {looks.map((look, idx) => {
           const layoutClass =
-            idx === 0
-              ? 'md:col-span-7'
-              : idx === 1
-              ? 'md:col-span-5'
-              : idx === 2
-              ? 'md:col-span-4'
-              : idx === 3
-              ? 'md:col-span-4'
-              : idx === 4
-              ? 'md:col-span-4'
-              : 'md:col-span-12';
+            idx < 4
+              ? 'md:col-span-6'
+              : 'md:col-span-6 lg:col-span-3';
           const aspectClass =
-            idx === 0
-              ? 'aspect-[4/3]'
-              : idx === 5
-              ? 'aspect-[16/8]'
-              : 'aspect-[3/4]';
+            idx < 4
+              ? 'aspect-[3/4]'
+              : 'aspect-[4/3] lg:aspect-[3/4]';
 
           const linked = products.filter((p) => look.linkedProductIds.includes(p.id));
+          const isFlat = isFlatlayAsset(look.image);
 
           return (
             <ScrollReveal
               key={look.id}
               variant={idx % 2 === 0 ? 'wipe' : 'tilt'}
-              delay={(idx % 3) * 85}
+              delay={(idx % 4) * 70}
               className={layoutClass}
             >
               <Tilt3D maxTilt={4.5} scaleOnHover={1.012} glareTone="light" className="rounded-[26px] h-full">
@@ -100,12 +92,19 @@ export function StyleInspoPage({
                     type="button"
                     onClick={() => setLightboxIndex(idx)}
                     aria-label={`Open full-screen view for ${look.title}`}
-                    className={`group relative w-full ${aspectClass} rounded-[18px] overflow-hidden bg-[#171717] block text-left`}
+                    className={`group relative w-full ${aspectClass} rounded-[18px] overflow-hidden block text-left ${
+                      isFlat ? 'bg-[#EFECE2]' : 'bg-[#171717]'
+                    }`}
                   >
                     <SafeImage
                       src={look.image}
                       alt={look.title}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      objectPosition={isFlat ? 'center' : 'center 18%'}
+                      className={`w-full h-full transition-transform duration-700 ease-out ${
+                        isFlat
+                          ? 'object-contain p-3 group-hover:scale-[1.04]'
+                          : 'object-cover group-hover:scale-105'
+                      }`}
                     />
                     <span className="absolute top-3.5 right-3.5 w-9 h-9 rounded-[12px] glass-dark text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <Expand className="w-4 h-4" />

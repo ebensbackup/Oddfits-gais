@@ -2,7 +2,7 @@
 
 ## 1. Data Invariants
 - Every storefront catalog entity (`products`, `collections`, `styleInspo`, `siteSettings`) is publicly readable for shoppers (`get`, `list`) without requiring login.
-- Only verified administrators (`request.auth != null && request.auth.token.email_verified == true` and either matching bootstrapped owner email `udaffoe@gmail.com` or existing `/admins/{uid}` record) can create, update, or delete any document.
+- Only verified administrators (`request.auth != null && request.auth.token.email_verified == true` and either matching an allowlisted admin email: `ebenezerezekiel247@gmail.com`, `ebensbackup@gmail.com`, `ebensbackup@icloud.com`, `ebenezerezekiel590@gmail.com`, `udaffoe@gmail.com`, or an existing `/admins/{uid}` record) can create, update, or delete any document.
 - No unauthenticated or non-admin user can write, modify, or delete any document in any collection.
 - `admins` collection is strictly locked against client writes (`allow create, update, delete: if false`).
 - All document IDs obey `^[a-zA-Z0-9_-]+$` and `size <= 128`.

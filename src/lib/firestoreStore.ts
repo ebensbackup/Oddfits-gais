@@ -25,7 +25,7 @@ import type {
   StyleInspoLook,
 } from '../types/store';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
+  ADMIN_EMAILS,
   OperationType,
   auth,
   db,
@@ -40,7 +40,7 @@ function toIsoString(val: unknown): string | null {
 
 export async function checkIsAdmin(uid: string, email: string | null, emailVerified: boolean): Promise<boolean> {
   if (!emailVerified) return false;
-  if (email && email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+  if (email && ADMIN_EMAILS.includes(email.toLowerCase())) {
     return true;
   }
   try {

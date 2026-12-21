@@ -97,16 +97,16 @@ const mockProducts: Product[] = [
   },
   {
     id: 'p2',
-    name: 'Concrete Cargo Pant',
-    slug: 'concrete-cargo-pant',
-    description: 'Wide-leg technical twill trouser.',
+    name: 'ODDLY Revolution Hoodie',
+    slug: 'oddly-revolution-hoodie',
+    description: 'Heavyweight dark brown pullover hoodie.',
     price: 68000,
-    category: 'Bottoms',
-    collectionIds: ['oversized-fits'],
+    category: 'Hoodies',
+    collectionIds: ['hoodies'],
     sizes: ['M', 'L', 'XL'],
-    colors: ['Charcoal'],
+    colors: ['Espresso Brown'],
     status: 'Limited Run',
-    images: ['/src/assets/images/cargo.jpg'],
+    images: ['/src/assets/images/hoodie.jpg'],
     featured: false,
   },
 ];
@@ -131,10 +131,10 @@ const mockCollections: Collection[] = [
     sortOrder: 2,
   },
   {
-    id: 'oversized-fits',
-    name: 'Oversized Fits',
-    slug: 'oversized-fits',
-    description: 'Relaxed cuts.',
+    id: 'hoodies',
+    name: 'Hoodies',
+    slug: 'hoodies',
+    description: 'Heavyweight fleece.',
     bannerImage: '/c.jpg',
     featured: true,
     sortOrder: 3,
@@ -145,15 +145,15 @@ test('getNonEmptyCollections hides collections without assigned products', () =>
   const result = getNonEmptyCollections(mockCollections, mockProducts);
   assert.deepEqual(
     result.map((c) => c.id),
-    ['new-arrivals', 'oversized-fits']
+    ['new-arrivals', 'hoodies']
   );
   assert.equal(result[0].productCount, 1);
 });
 
 test('filterAndSortProducts filters by search, category, collection and sorts by price', () => {
-  assert.equal(filterAndSortProducts(mockProducts, { search: 'cargo' }).length, 1);
+  assert.equal(filterAndSortProducts(mockProducts, { search: 'hoodie' }).length, 1);
   assert.equal(filterAndSortProducts(mockProducts, { category: 'Graphic Tees' }).length, 1);
-  assert.equal(filterAndSortProducts(mockProducts, { collectionId: 'oversized-fits' })[0].id, 'p2');
+  assert.equal(filterAndSortProducts(mockProducts, { collectionId: 'hoodies' })[0].id, 'p2');
   const desc = filterAndSortProducts(mockProducts, { sort: 'price-desc' });
   assert.equal(desc[0].id, 'p2');
   const asc = filterAndSortProducts(mockProducts, { sort: 'price-asc' });

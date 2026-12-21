@@ -104,7 +104,7 @@ export function ShopPage({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search tees, hoodies, cargo, colours..."
+              placeholder="Search tees, caps, shirts, hoodies..."
               aria-label="Search products"
               className="w-full rounded-[14px] bg-white/80 border border-[#0D0D0D]/12 pl-10 pr-9 py-2.5 text-sm placeholder:text-[#0D0D0D]/40 focus:outline-none focus:border-[#E83D1F] focus:bg-white transition-colors"
             />

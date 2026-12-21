@@ -1,20 +1,16 @@
 export type ProductCategory =
   | 'Graphic Tees'
-  | 'Hoodies'
-  | 'Bottoms'
-  | 'Accessories'
-  | 'Outerwear'
-  | 'Sets';
+  | 'Trucker Caps'
+  | 'Checkered Shirts'
+  | 'Hoodies';
 
 export type ProductStatus = 'In Stock' | 'Preorder' | 'Sold Out' | 'Limited Run';
 
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
   'Graphic Tees',
+  'Trucker Caps',
+  'Checkered Shirts',
   'Hoodies',
-  'Bottoms',
-  'Accessories',
-  'Outerwear',
-  'Sets',
 ];
 
 export const PRODUCT_STATUSES: ProductStatus[] = [

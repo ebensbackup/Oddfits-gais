@@ -30,7 +30,15 @@ service cloud.firestore {
     }
 
     function isBootstrappedOwner() {
-      return isVerifiedUser() && request.auth.token.email == 'udaffoe@gmail.com';
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'ebenezerezekiel247@gmail.com',
+          'ebensbackup@gmail.com',
+          'ebensbackup@icloud.com',
+          'ebenezerezekiel590@gmail.com',
+          'udaffoe@gmail.com'
+        ];
     }
 
     function isAdmin() {
@@ -69,7 +77,7 @@ service cloud.firestore {
         && isValidSlug(data.slug, 120)
         && isValidString(data.description, 1, 2000)
         && (data.price is number) && data.price > 0 && data.price <= 100000000
-        && data.category in ['Graphic Tees', 'Hoodies', 'Bottoms', 'Accessories', 'Outerwear', 'Sets']
+        && data.category in ['Graphic Tees', 'Trucker Caps', 'Checkered Shirts', 'Hoodies']
         && isValidStringList(data.collectionIds, 0, 10)
         && isValidStringList(data.sizes, 1, 10)
         && isValidStringList(data.colors, 0, 10)

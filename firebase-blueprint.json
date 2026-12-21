@@ -30,7 +30,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Graphic Tees", "Hoodies", "Bottoms", "Accessories", "Outerwear", "Sets"],
+          "enum": ["Graphic Tees", "Trucker Caps", "Checkered Shirts", "Hoodies"],
           "description": "Clothing category for storefront filtering."
         },
         "collectionIds": {

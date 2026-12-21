@@ -21,6 +21,7 @@ import {
 import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
 import { ScrollReveal } from '../components/ScrollReveal';
+import { isFlatlayAsset } from '../data/seedData';
 
 interface ProductDetailPageProps {
   product: Product | undefined;
@@ -120,12 +121,15 @@ export function ProductDetailPage({
           {/* Gallery Left */}
           <div className="lg:col-span-7 space-y-4">
             <div className="glass-light rounded-[28px] p-2.5">
-              <div className="aspect-[3/4] max-h-[740px] w-full rounded-[19px] bg-[#EAE4D7] overflow-hidden">
+              <div className="aspect-[3/4] max-h-[740px] w-full rounded-[19px] bg-[#EFECE2] overflow-hidden">
                 <SafeImage
                   src={activeImage}
                   alt={`${product.name} view ${activeImageIdx + 1}`}
                   loading="eager"
-                  className="w-full h-full object-cover"
+                  objectPosition={isFlatlayAsset(activeImage) ? 'center' : 'center 18%'}
+                  className={`w-full h-full ${
+                    isFlatlayAsset(activeImage) ? 'object-contain p-4 sm:p-6' : 'object-cover'
+                  }`}
                 />
               </div>
             </div>
@@ -138,7 +142,7 @@ export function ProductDetailPage({
                     type="button"
                     onClick={() => setActiveImageIdx(idx)}
                     aria-label={`View photo ${idx + 1} of ${product.name}`}
-                    className={`glass-btn-soft aspect-[3/4] rounded-[16px] overflow-hidden bg-[#EAE4D7] border-2 p-0.5 transition-colors ${
+                    className={`glass-btn-soft aspect-[3/4] rounded-[16px] overflow-hidden bg-[#EFECE2] border-2 p-1 transition-colors ${
                       activeImageIdx === idx
                         ? 'border-[#E83D1F] shadow-[0_8px_20px_-8px_rgba(232,61,31,0.45)]'
                         : 'border-white/70 hover:border-[#0D0D0D]/40'
@@ -147,7 +151,10 @@ export function ProductDetailPage({
                     <SafeImage
                       src={img}
                       alt={`${product.name} thumbnail ${idx + 1}`}
-                      className="w-full h-full object-cover rounded-[12px]"
+                      objectPosition={isFlatlayAsset(img) ? 'center' : 'center 18%'}
+                      className={`w-full h-full rounded-[11px] ${
+                        isFlatlayAsset(img) ? 'object-contain' : 'object-cover'
+                      }`}
                     />
                   </button>
                 ))}

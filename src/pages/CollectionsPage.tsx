@@ -17,6 +17,7 @@ import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { Tilt3D } from '../components/Tilt3D';
+import { isFlatlayAsset } from '../data/seedData';
 
 interface CollectionsDirectoryProps {
   collections: Collection[];
@@ -64,13 +65,20 @@ export function CollectionsDirectoryPage({
                   onClick={() => onNavigate({ page: 'collection', slug: col.slug })}
                   className="group glass-light rounded-[26px] p-2.5 block w-full text-left h-full"
                 >
-                  <div className="aspect-[16/10] rounded-[18px] overflow-hidden bg-[#171717] relative">
+                  <div className={`aspect-[16/10] rounded-[18px] overflow-hidden relative ${isFlatlayAsset(col.bannerImage) ? 'bg-[#EFECE2]' : 'bg-[#171717]'}`}>
                     <SafeImage
                       src={col.bannerImage}
                       alt={col.name}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      objectPosition={isFlatlayAsset(col.bannerImage) ? 'center' : 'center 18%'}
+                      className={`w-full h-full transition-transform duration-700 ease-out ${
+                        isFlatlayAsset(col.bannerImage)
+                          ? 'object-contain p-4 group-hover:scale-[1.04]'
+                          : 'object-cover group-hover:scale-105'
+                      }`}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/70 via-transparent to-transparent" />
+                    {!isFlatlayAsset(col.bannerImage) && (
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/70 via-transparent to-transparent" />
+                    )}
                     <span className="absolute bottom-3.5 left-4 px-3 py-1 rounded-[10px] glass-dark font-mono text-[11px] uppercase tracking-[0.14em] text-white/95 tabular-nums">
                       {col.productCount} {col.productCount === 1 ? 'Piece' : 'Pieces'}
                     </span>
@@ -147,17 +155,24 @@ export function CollectionDetailPage({
     <div className="page-transition">
       {/* Collection Banner */}
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 pt-3">
-        <section className="relative bg-[#0D0D0D] text-white min-h-[340px] sm:min-h-[400px] flex items-end overflow-hidden rounded-[32px] shadow-[0_28px_60px_-28px_rgba(13,13,13,0.45)]">
+        <section className={`relative min-h-[340px] sm:min-h-[400px] flex items-end overflow-hidden rounded-[32px] shadow-[0_28px_60px_-28px_rgba(13,13,13,0.35)] ${isFlatlayAsset(collection.bannerImage) ? 'bg-[#EFECE2]' : 'bg-[#0D0D0D]'} text-white`}>
           <SafeImage
             src={collection.bannerImage}
             alt={collection.name}
             loading="eager"
-            className="absolute inset-0 w-full h-full object-cover"
+            objectPosition={isFlatlayAsset(collection.bannerImage) ? '78% center' : 'center 18%'}
+            className={`absolute inset-0 w-full h-full ${
+              isFlatlayAsset(collection.bannerImage)
+                ? 'object-contain object-right p-4 sm:p-8'
+                : 'object-cover'
+            }`}
           />
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/85 via-[#0D0D0D]/40 to-[#0D0D0D]/15"
-            aria-hidden="true"
-          />
+          {!isFlatlayAsset(collection.bannerImage) && (
+            <div
+              className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/85 via-[#0D0D0D]/40 to-[#0D0D0D]/15"
+              aria-hidden="true"
+            />
+          )}
           <div className="relative z-10 w-full p-5 sm:p-10">
             <div className="glass-dark rounded-[24px] p-6 sm:p-8 max-w-2xl">
               <button
