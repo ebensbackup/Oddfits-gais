@@ -22,6 +22,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { AboutPage } from './pages/AboutPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import {
@@ -399,6 +400,8 @@ export default function App() {
           onRemoveItem={removeCartItem}
           onClearCart={() => setCart([])}
         />
+
+        <OfflineIndicator />
       </div>
     </ErrorBoundary>
   );

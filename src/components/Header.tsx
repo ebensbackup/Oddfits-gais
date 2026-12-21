@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import type { PageRoute } from '../types/store';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   route: PageRoute;
@@ -138,8 +139,11 @@ export function Header({
               })}
             </nav>
 
-            {/* Zone 3: 1 primary action (Bag drawer trigger) + mobile menu toggle */}
+            {/* Zone 3: Primary actions (optional Install + Bag drawer trigger) + mobile menu toggle */}
             <div className="flex items-center gap-2.5 shrink-0">
+              <div className="hidden md:flex">
+                <PWAInstallButton variant="header" />
+              </div>
               <button
                 type="button"
                 onClick={onOpenCart}
@@ -186,6 +190,10 @@ export function Header({
                   </button>
                 );
               })}
+              <PWAInstallButton
+                variant="menu"
+                onAction={() => setMobileMenuOpen(false)}
+              />
             </nav>
           )}
 

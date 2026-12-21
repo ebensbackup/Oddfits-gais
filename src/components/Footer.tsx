@@ -3,6 +3,7 @@ import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import type { Collection, PageRoute, SiteSettings } from '../types/store';
 import { buildWhatsAppUrl } from '../utils/commerce';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface FooterProps {
   settings: SiteSettings;
@@ -39,15 +40,18 @@ export function Footer({ settings, collections, onNavigate }: FooterProps) {
               {settings.slogan} Contemporary streetwear built around oversized proportions,
               heavyweight textiles, and raw graphic expression.
             </p>
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="glass-btn-soft glass-sheen glass-accent inline-flex items-center gap-2.5 rounded-[14px] text-white px-5 py-3 text-xs font-semibold uppercase tracking-[0.14em] hover:brightness-110"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>Chat on WhatsApp</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href={whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="glass-btn-soft glass-sheen glass-accent inline-flex items-center gap-2.5 rounded-[14px] text-white px-5 py-3 text-xs font-semibold uppercase tracking-[0.14em] hover:brightness-110"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Chat on WhatsApp</span>
+              </a>
+              <PWAInstallButton variant="footer" />
+            </div>
           </div>
 
           {/* Shop links */}
