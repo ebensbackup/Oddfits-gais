@@ -1,12 +1,12 @@
 {
-  "projectId": "red-xenops-5m2sj",
-  "appId": "1:460689128221:web:58c99d00c225a8c6577ff4",
-  "apiKey": "AIzaSyDHGa7z65ubawvuNxRYWyry0dPhzA1NrS4",
-  "authDomain": "red-xenops-5m2sj.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-1e9b3de3-d1d3-4db6-9f28-ddd125b13bd7",
-  "storageBucket": "red-xenops-5m2sj.firebasestorage.app",
-  "messagingSenderId": "460689128221",
-  "measurementId": "",
-  "oAuthClientId": "460689128221-3vmaj1pdaekh2rqnvldodrouqpc2o58n.apps.googleusercontent.com",
+  "projectId": "oddfits-dae2f",
+  "appId": "1:591256037483:web:f6ec1ae798f7d05952692e",
+  "apiKey": "AIzaSyCdCa6FJMFsOcG0DLocqJR7eNTSQA7ktsE",
+  "authDomain": "oddfits-dae2f.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "oddfits-dae2f.firebasestorage.app",
+  "messagingSenderId": "591256037483",
+  "measurementId": "G-43QKXH9PQH",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }

@@ -74,7 +74,7 @@
     ]
   },
   "firestore": {
-    "database": "ai-studio-1e9b3de3-d1d3-4db6-9f28-ddd125b13bd7",
+    "database": "(default)",
     "rules": "firestore.rules"
   }
 }
