@@ -3,6 +3,7 @@ import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import type { Collection, PageRoute, SiteSettings } from '../types/store';
 import { buildWhatsAppUrl } from '../utils/commerce';
 import { BrandLogo } from './BrandLogo';
+import { NotificationToggle } from './NotificationToggle';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface FooterProps {
@@ -51,6 +52,7 @@ export function Footer({ settings, collections, onNavigate }: FooterProps) {
                 <span>Chat on WhatsApp</span>
               </a>
               <PWAInstallButton variant="footer" />
+              <NotificationToggle variant="footer" />
             </div>
           </div>
 

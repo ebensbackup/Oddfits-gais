@@ -42,6 +42,29 @@ export function isValidImageUrl(url: string): boolean {
   );
 }
 
+export function parsePriceInput(raw: string): number {
+  const cleaned = raw.replace(/[,₦\s]/g, '');
+  if (!cleaned) return NaN;
+  return Number(cleaned);
+}
+
+export function getDirectImageLinkHint(url: string): string | null {
+  const trimmed = url.trim().toLowerCase();
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    return null;
+  }
+  if (/^https?:\/\/(www\.)?ibb\.co\/[^/]+/.test(trimmed)) {
+    return 'That looks like an ImgBB page link. Copy the "Direct link" starting with https://i.ibb.co/... instead.';
+  }
+  if (/^https?:\/\/(www\.)?postimg\.cc\/[^/]+/.test(trimmed)) {
+    return 'That looks like a Postimages page link. Copy the "Direct link" starting with https://i.postimg.cc/... instead.';
+  }
+  if (/^https?:\/\/drive\.google\.com\//.test(trimmed)) {
+    return 'Google Drive links do not render directly as store photos. Upload to ImgBB or Postimages and copy the Direct link.';
+  }
+  return null;
+}
+
 export function buildProductOrderMessage(
   product: { name: string; price: number },
   size: string,

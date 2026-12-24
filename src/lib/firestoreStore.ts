@@ -171,43 +171,37 @@ export async function saveProductDoc(product: Omit<Product, 'createdAt' | 'updat
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Admin sign-in required.');
   const path = `products/${product.id}`;
+  let op: OperationType = isNew ? OperationType.CREATE : OperationType.UPDATE;
   try {
     const ref = doc(db, 'products', product.id);
-    if (isNew) {
+    const existingSnap = await getDoc(ref);
+    const fields = {
+      name: product.name.trim(),
+      slug: product.slug.trim(),
+      description: product.description.trim(),
+      price: Number(product.price),
+      category: product.category,
+      collectionIds: product.collectionIds.slice(0, 10),
+      sizes: product.sizes.slice(0, 10),
+      colors: product.colors.slice(0, 10),
+      status: product.status,
+      images: product.images.slice(0, 8),
+      featured: Boolean(product.featured),
+      updatedAt: serverTimestamp(),
+    };
+    if (!existingSnap.exists()) {
+      op = OperationType.CREATE;
       await setDoc(ref, {
-        name: product.name.trim(),
-        slug: product.slug.trim(),
-        description: product.description.trim(),
-        price: Number(product.price),
-        category: product.category,
-        collectionIds: product.collectionIds.slice(0, 10),
-        sizes: product.sizes.slice(0, 10),
-        colors: product.colors.slice(0, 10),
-        status: product.status,
-        images: product.images.slice(0, 8),
-        featured: Boolean(product.featured),
+        ...fields,
         ownerId: uid,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, {
-        name: product.name.trim(),
-        slug: product.slug.trim(),
-        description: product.description.trim(),
-        price: Number(product.price),
-        category: product.category,
-        collectionIds: product.collectionIds.slice(0, 10),
-        sizes: product.sizes.slice(0, 10),
-        colors: product.colors.slice(0, 10),
-        status: product.status,
-        images: product.images.slice(0, 8),
-        featured: Boolean(product.featured),
-        updatedAt: serverTimestamp(),
-      });
+      op = OperationType.UPDATE;
+      await updateDoc(ref, fields);
     }
   } catch (error) {
-    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+    handleFirestoreError(error, op, path);
   }
 }
 
@@ -227,33 +221,32 @@ export async function saveCollectionDoc(
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Admin sign-in required.');
   const path = `collections/${item.id}`;
+  let op: OperationType = isNew ? OperationType.CREATE : OperationType.UPDATE;
   try {
     const ref = doc(db, 'collections', item.id);
-    if (isNew) {
+    const existingSnap = await getDoc(ref);
+    const fields = {
+      name: item.name.trim(),
+      slug: item.slug.trim(),
+      description: item.description.trim(),
+      bannerImage: item.bannerImage.trim(),
+      featured: Boolean(item.featured),
+      sortOrder: Number(item.sortOrder || 0),
+      updatedAt: serverTimestamp(),
+    };
+    if (!existingSnap.exists()) {
+      op = OperationType.CREATE;
       await setDoc(ref, {
-        name: item.name.trim(),
-        slug: item.slug.trim(),
-        description: item.description.trim(),
-        bannerImage: item.bannerImage.trim(),
-        featured: Boolean(item.featured),
-        sortOrder: Number(item.sortOrder || 0),
+        ...fields,
         ownerId: uid,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, {
-        name: item.name.trim(),
-        slug: item.slug.trim(),
-        description: item.description.trim(),
-        bannerImage: item.bannerImage.trim(),
-        featured: Boolean(item.featured),
-        sortOrder: Number(item.sortOrder || 0),
-        updatedAt: serverTimestamp(),
-      });
+      op = OperationType.UPDATE;
+      await updateDoc(ref, fields);
     }
   } catch (error) {
-    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+    handleFirestoreError(error, op, path);
   }
 }
 
@@ -273,35 +266,33 @@ export async function saveStyleInspoDoc(
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Admin sign-in required.');
   const path = `styleInspo/${look.id}`;
+  let op: OperationType = isNew ? OperationType.CREATE : OperationType.UPDATE;
   try {
     const ref = doc(db, 'styleInspo', look.id);
-    if (isNew) {
+    const existingSnap = await getDoc(ref);
+    const fields = {
+      title: look.title.trim(),
+      caption: look.caption.trim(),
+      image: look.image.trim(),
+      stylingNotes: look.stylingNotes.trim(),
+      location: look.location.trim(),
+      linkedProductIds: look.linkedProductIds.slice(0, 8),
+      sortOrder: Number(look.sortOrder || 0),
+      updatedAt: serverTimestamp(),
+    };
+    if (!existingSnap.exists()) {
+      op = OperationType.CREATE;
       await setDoc(ref, {
-        title: look.title.trim(),
-        caption: look.caption.trim(),
-        image: look.image.trim(),
-        stylingNotes: look.stylingNotes.trim(),
-        location: look.location.trim(),
-        linkedProductIds: look.linkedProductIds.slice(0, 8),
-        sortOrder: Number(look.sortOrder || 0),
+        ...fields,
         ownerId: uid,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, {
-        title: look.title.trim(),
-        caption: look.caption.trim(),
-        image: look.image.trim(),
-        stylingNotes: look.stylingNotes.trim(),
-        location: look.location.trim(),
-        linkedProductIds: look.linkedProductIds.slice(0, 8),
-        sortOrder: Number(look.sortOrder || 0),
-        updatedAt: serverTimestamp(),
-      });
+      op = OperationType.UPDATE;
+      await updateDoc(ref, fields);
     }
   } catch (error) {
-    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+    handleFirestoreError(error, op, path);
   }
 }
 
@@ -350,14 +341,34 @@ export async function saveSiteSettingsDoc(settings: SiteSettings): Promise<void>
 export async function publishStarterCatalogToFirestore(): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Admin sign-in required.');
+
+  const [existingCols, existingProds, existingLooks, existingSettings] = await Promise.all([
+    getDocs(query(collection(db, 'collections'), limit(50))),
+    getDocs(query(collection(db, 'products'), limit(100))),
+    getDocs(query(collection(db, 'styleInspo'), limit(50))),
+    getDoc(doc(db, 'siteSettings', 'main')),
+  ]);
+
+  const colIds = new Set(existingCols.docs.map((d) => d.id));
+  const prodIds = new Set(existingProds.docs.map((d) => d.id));
+  const lookIds = new Set(existingLooks.docs.map((d) => d.id));
+
   for (const col of DEFAULT_COLLECTIONS) {
-    await saveCollectionDoc(col, true);
+    if (!colIds.has(col.id)) {
+      await saveCollectionDoc(col, true);
+    }
   }
   for (const prod of DEFAULT_PRODUCTS) {
-    await saveProductDoc(prod, true);
+    if (!prodIds.has(prod.id)) {
+      await saveProductDoc(prod, true);
+    }
   }
   for (const look of DEFAULT_STYLE_INSPO) {
-    await saveStyleInspoDoc(look, true);
+    if (!lookIds.has(look.id)) {
+      await saveStyleInspoDoc(look, true);
+    }
   }
-  await saveSiteSettingsDoc(DEFAULT_SITE_SETTINGS);
+  if (!existingSettings.exists()) {
+    await saveSiteSettingsDoc(DEFAULT_SITE_SETTINGS);
+  }
 }

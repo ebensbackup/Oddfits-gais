@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
 import {
+  AlertCircle,
   CheckCircle2,
   Database,
   LogOut,
@@ -15,7 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { STUDIO_ASSET_OPTIONS } from '../data/seedData';
+import { STUDIO_ASSETS } from '../data/seedData';
 import { auth, googleProvider } from '../lib/firebase';
 import {
   deleteCollectionDoc,
@@ -40,16 +42,23 @@ import {
 } from '../types/store';
 import {
   formatNaira,
+  getDirectImageLinkHint,
+  parsePriceInput,
   slugify,
   validateCollectionInput,
   validateProductInput,
   validateSiteSettingsInput,
   validateStyleInspoInput,
 } from '../utils/commerce';
+import { AdminDropAlertsPanel } from '../components/AdminDropAlertsPanel';
+import {
+  ProductPhotosManager,
+  SingleImageManager,
+} from '../components/AdminImageManager';
 import { BrandLogo } from '../components/BrandLogo';
 import { SafeImage } from '../components/SafeImage';
 
-type AdminTab = 'products' | 'collections' | 'inspo' | 'settings';
+type AdminTab = 'products' | 'collections' | 'inspo' | 'alerts' | 'settings';
 
 interface AdminDashboardPageProps {
   user: User | null;
@@ -79,6 +88,7 @@ export function AdminDashboardPage({
   const [signingIn, setSigningIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Product editor state
   const [editingProduct, setEditingProduct] = useState<{
@@ -93,7 +103,7 @@ export function AdminDashboardPage({
     sizesText: string;
     colorsText: string;
     status: ProductStatus;
-    imagesText: string;
+    images: string[];
     featured: boolean;
   } | null>(null);
 
@@ -124,6 +134,20 @@ export function AdminDashboardPage({
 
   // Site settings form state
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings>(settings);
+
+  useEffect(() => {
+    setSettingsDraft(settings);
+  }, [settings]);
+
+  const anyModalOpen = Boolean(editingProduct || editingCollection || editingLook);
+  useEffect(() => {
+    if (!anyModalOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [anyModalOpen]);
 
   const showMessage = (type: 'ok' | 'err', text: string) => {
     setFeedback({ type, text });
@@ -235,13 +259,27 @@ export function AdminDashboardPage({
   }
 
   // --- Save handlers ---
+  const ensureFriendlyError = (err: unknown, fallback: string): string => {
+    if (err instanceof Error) {
+      try {
+        const parsed = JSON.parse(err.message) as { error?: string };
+        if (parsed?.error) return parsed.error;
+      } catch {
+        // Plain error message
+      }
+      return err.message;
+    }
+    return fallback;
+  };
+
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    const priceNum = Number(editingProduct.price);
+    setModalError(null);
+    const priceNum = parsePriceInput(editingProduct.price);
     const sizes = editingProduct.sizesText.split(',').map((s) => s.trim()).filter(Boolean);
     const colors = editingProduct.colorsText.split(',').map((s) => s.trim()).filter(Boolean);
-    const images = editingProduct.imagesText.split('\n').map((s) => s.trim()).filter(Boolean);
+    const images = editingProduct.images.map((s) => s.trim()).filter(Boolean);
     const finalSlug = editingProduct.slug.trim() || slugify(editingProduct.name);
     const finalId = editingProduct.isNew
       ? `${finalSlug || 'item'}-${Date.now().toString(36)}`.replace(/[^a-zA-Z0-9_-]/g, '')
@@ -260,12 +298,21 @@ export function AdminDashboardPage({
       images,
     });
     if (!validation.valid) {
-      showMessage('err', validation.errors[0]);
+      setModalError(validation.errors[0]);
+      return;
+    }
+    const imageHint = images.map(getDirectImageLinkHint).find(Boolean);
+    if (imageHint) {
+      setModalError(imageHint);
       return;
     }
 
     setBusy(true);
     try {
+      // If editing/adding before the catalog was seeded, keep all starter items intact.
+      if (!isLiveDatabaseData) {
+        await publishStarterCatalogToFirestore();
+      }
       await saveProductDoc(
         {
           id: finalId,
@@ -285,9 +332,12 @@ export function AdminDashboardPage({
       );
       await onReloadStorefront();
       setEditingProduct(null);
-      showMessage('ok', editingProduct.isNew ? 'Product added.' : 'Product updated.');
+      setModalError(null);
+      showMessage('ok', editingProduct.isNew ? 'Product added live.' : 'Product saved live.');
     } catch (err) {
-      showMessage('err', err instanceof Error ? err.message : 'Unable to save product.');
+      const msg = ensureFriendlyError(err, 'Unable to save product.');
+      setModalError(msg);
+      showMessage('err', msg);
     } finally {
       setBusy(false);
     }
@@ -309,6 +359,7 @@ export function AdminDashboardPage({
   const handleSaveCollection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCollection) return;
+    setModalError(null);
     const finalSlug = editingCollection.slug.trim() || slugify(editingCollection.name);
     const sortNum = Number(editingCollection.sortOrder || 0);
     const finalId = editingCollection.isNew
@@ -323,12 +374,20 @@ export function AdminDashboardPage({
       sortOrder: sortNum,
     });
     if (!validation.valid) {
-      showMessage('err', validation.errors[0]);
+      setModalError(validation.errors[0]);
+      return;
+    }
+    const hint = getDirectImageLinkHint(editingCollection.bannerImage);
+    if (hint) {
+      setModalError(hint);
       return;
     }
 
     setBusy(true);
     try {
+      if (!isLiveDatabaseData) {
+        await publishStarterCatalogToFirestore();
+      }
       await saveCollectionDoc(
         {
           id: finalId,
@@ -343,9 +402,12 @@ export function AdminDashboardPage({
       );
       await onReloadStorefront();
       setEditingCollection(null);
+      setModalError(null);
       showMessage('ok', editingCollection.isNew ? 'Collection created.' : 'Collection updated.');
     } catch (err) {
-      showMessage('err', err instanceof Error ? err.message : 'Unable to save collection.');
+      const msg = ensureFriendlyError(err, 'Unable to save collection.');
+      setModalError(msg);
+      showMessage('err', msg);
     } finally {
       setBusy(false);
     }
@@ -367,6 +429,7 @@ export function AdminDashboardPage({
   const handleSaveLook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingLook) return;
+    setModalError(null);
     const sortNum = Number(editingLook.sortOrder || 0);
     const finalId = editingLook.isNew
       ? `look-${Date.now().toString(36)}`
@@ -381,12 +444,20 @@ export function AdminDashboardPage({
       linkedProductIds: editingLook.linkedProductIds,
     });
     if (!validation.valid) {
-      showMessage('err', validation.errors[0]);
+      setModalError(validation.errors[0]);
+      return;
+    }
+    const hint = getDirectImageLinkHint(editingLook.image);
+    if (hint) {
+      setModalError(hint);
       return;
     }
 
     setBusy(true);
     try {
+      if (!isLiveDatabaseData) {
+        await publishStarterCatalogToFirestore();
+      }
       await saveStyleInspoDoc(
         {
           id: finalId,
@@ -402,9 +473,12 @@ export function AdminDashboardPage({
       );
       await onReloadStorefront();
       setEditingLook(null);
+      setModalError(null);
       showMessage('ok', editingLook.isNew ? 'Style Inspo look added.' : 'Look updated.');
     } catch (err) {
-      showMessage('err', err instanceof Error ? err.message : 'Unable to save look.');
+      const msg = ensureFriendlyError(err, 'Unable to save look.');
+      setModalError(msg);
+      showMessage('err', msg);
     } finally {
       setBusy(false);
     }
@@ -511,10 +585,9 @@ export function AdminDashboardPage({
 
       {/* Database guidance notice when viewing preview seed */}
       {!isLiveDatabaseData && (
-        <div className="mb-8 bg-[#EAE4D7] border border-[#0D0D0D]/15 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="text-sm text-[#0D0D0D]/80">
-            <strong className="text-[#0D0D0D]">Preview catalog active.</strong> Click{' '}
-            <em>Publish Starter Catalog</em> above to copy these 8 streetwear pieces, 5 collections, 6 Style Inspo looks, and brand settings into your live database so you can edit or delete them anytime.
+        <div className="mb-8 rounded-[16px] bg-[#EAE4D7] border border-[#0D0D0D]/15 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="text-sm text-[#0D0D0D]/80 leading-relaxed">
+            <strong className="text-[#0D0D0D]">Starter catalog active.</strong> Editing any price, photo, or product automatically saves all 9 pieces, 4 collections, 8 Style Inspo looks, and settings to your live database — or tap <em>Publish Starter Catalog</em> above anytime.
           </div>
         </div>
       )}
@@ -545,6 +618,7 @@ export function AdminDashboardPage({
             { id: 'products', label: 'Products' },
             { id: 'collections', label: 'Collections' },
             { id: 'inspo', label: 'Style Inspo' },
+            { id: 'alerts', label: 'Drop Alerts' },
             { id: 'settings', label: 'Website & Banners' },
           ] as Array<{ id: AdminTab; label: string }>
         ).map((tab) => (
@@ -573,7 +647,8 @@ export function AdminDashboardPage({
             <h2 className="font-display font-bold uppercase text-3xl">Manage Products</h2>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setModalError(null);
                 setEditingProduct({
                   isNew: true,
                   id: '',
@@ -586,10 +661,10 @@ export function AdminDashboardPage({
                   sizesText: 'S, M, L, XL',
                   colorsText: 'Washed Black',
                   status: 'In Stock',
-                  imagesText: STUDIO_ASSET_OPTIONS[1].url,
+                  images: [STUDIO_ASSETS.teeCream],
                   featured: true,
-                })
-              }
+                });
+              }}
               className="glass-btn-soft glass-accent inline-flex items-center gap-2 rounded-[12px] text-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] hover:brightness-110"
             >
               <Plus className="w-4 h-4" />
@@ -637,7 +712,8 @@ export function AdminDashboardPage({
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setModalError(null);
                           setEditingProduct({
                             isNew: false,
                             id: prod.id,
@@ -650,10 +726,10 @@ export function AdminDashboardPage({
                             sizesText: prod.sizes.join(', '),
                             colorsText: prod.colors.join(', '),
                             status: prod.status,
-                            imagesText: prod.images.join('\n'),
+                            images: [...prod.images],
                             featured: prod.featured,
-                          })
-                        }
+                          });
+                        }}
                         aria-label={`Edit ${prod.name}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#0D0D0D]/20 text-xs font-semibold mr-2 hover:bg-[#0D0D0D] hover:text-white transition-colors"
                       >
@@ -685,18 +761,19 @@ export function AdminDashboardPage({
             <h2 className="font-display font-bold uppercase text-3xl">Manage Collections</h2>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setModalError(null);
                 setEditingCollection({
                   isNew: true,
                   id: '',
                   name: '',
                   slug: '',
                   description: '',
-                  bannerImage: STUDIO_ASSET_OPTIONS[0].url,
+                  bannerImage: STUDIO_ASSETS.hero,
                   sortOrder: String(collections.length + 1),
                   featured: true,
-                })
-              }
+                });
+              }}
               className="inline-flex items-center gap-2 bg-[#E83D1F] text-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#0D0D0D] transition-colors"
             >
               <Plus className="w-4 h-4" />
@@ -721,7 +798,8 @@ export function AdminDashboardPage({
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setModalError(null);
                           setEditingCollection({
                             isNew: false,
                             id: col.id,
@@ -731,8 +809,8 @@ export function AdminDashboardPage({
                             bannerImage: col.bannerImage,
                             sortOrder: String(col.sortOrder),
                             featured: col.featured,
-                          })
-                        }
+                          });
+                        }}
                         className="flex-1 py-2 border border-[#0D0D0D]/20 text-xs font-semibold uppercase tracking-[0.1em] hover:bg-[#0D0D0D] hover:text-white transition-colors"
                       >
                         Edit
@@ -762,19 +840,20 @@ export function AdminDashboardPage({
             <h2 className="font-display font-bold uppercase text-3xl">Manage Style Inspo</h2>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setModalError(null);
                 setEditingLook({
                   isNew: true,
                   id: '',
                   title: '',
                   caption: '',
-                  image: STUDIO_ASSET_OPTIONS[5].url,
+                  image: STUDIO_ASSETS.inspoBlueAf1,
                   stylingNotes: '',
                   location: 'Jos',
                   linkedProductIds: [],
                   sortOrder: String(styleInspo.length + 1),
-                })
-              }
+                });
+              }}
               className="inline-flex items-center gap-2 bg-[#E83D1F] text-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#0D0D0D] transition-colors"
             >
               <Plus className="w-4 h-4" />
@@ -797,7 +876,8 @@ export function AdminDashboardPage({
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setModalError(null);
                         setEditingLook({
                           isNew: false,
                           id: look.id,
@@ -808,8 +888,8 @@ export function AdminDashboardPage({
                           location: look.location,
                           linkedProductIds: look.linkedProductIds,
                           sortOrder: String(look.sortOrder),
-                        })
-                      }
+                        });
+                      }}
                       className="flex-1 py-2 border border-[#0D0D0D]/20 text-xs font-semibold uppercase tracking-[0.1em] hover:bg-[#0D0D0D] hover:text-white transition-colors"
                     >
                       Edit
@@ -831,7 +911,12 @@ export function AdminDashboardPage({
         </div>
       )}
 
-      {/* TAB 4: WEBSITE SETTINGS */}
+      {/* TAB 4: DROP ALERTS */}
+      {activeTab === 'alerts' && (
+        <AdminDropAlertsPanel onShowMessage={showMessage} />
+      )}
+
+      {/* TAB 5: WEBSITE SETTINGS */}
       {activeTab === 'settings' && (
         <form onSubmit={handleSaveSettings} className="max-w-3xl glass-light rounded-[26px] p-6 sm:p-8 space-y-6">
           <h2 className="font-display font-bold uppercase text-3xl pb-4 border-b border-[#0D0D0D]/10">
@@ -883,30 +968,11 @@ export function AdminDashboardPage({
             />
           </label>
 
-          <div className="space-y-2">
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#0D0D0D]/60 block mb-1.5">Hero Banner Image URL</span>
-              <input
-                type="text"
-                required
-                value={settingsDraft.heroImage}
-                onChange={(e) => setSettingsDraft({ ...settingsDraft, heroImage: e.target.value })}
-                className="w-full border border-[#0D0D0D]/20 px-3.5 py-2.5 text-sm font-mono text-xs"
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {STUDIO_ASSET_OPTIONS.map((opt) => (
-                <button
-                  key={opt.url}
-                  type="button"
-                  onClick={() => setSettingsDraft({ ...settingsDraft, heroImage: opt.url })}
-                  className="text-[11px] px-2.5 py-1 border border-[#0D0D0D]/15 hover:border-[#E83D1F] transition-colors"
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <SingleImageManager
+            label="Hero Banner Image"
+            value={settingsDraft.heroImage}
+            onChange={(url) => setSettingsDraft({ ...settingsDraft, heroImage: url })}
+          />
 
           <div className="pt-4 border-t border-[#0D0D0D]/10 space-y-3">
             <label className="inline-flex items-center gap-2 text-sm font-semibold">
@@ -1005,481 +1071,512 @@ export function AdminDashboardPage({
         </form>
       )}
 
-      {/* PRODUCT EDITOR MODAL */}
-      {editingProduct && (
-        <div className="fixed inset-0 z-50 bg-[#0D0D0D]/60 backdrop-blur-md flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form
-            onSubmit={handleSaveProduct}
-            className="bg-[#F5F2EB]/95 backdrop-blur-2xl rounded-[28px] border border-white/80 shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-8 space-y-5"
+      {/* PRODUCT EDITOR MODAL (Portaled above sticky Header) */}
+      {editingProduct &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[110] bg-[#0D0D0D]/65 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingProduct.isNew ? 'Add New Product' : 'Edit Product'}
           >
-            <div className="flex items-center justify-between border-b border-[#0D0D0D]/15 pb-4">
-              <h3 className="font-display font-bold uppercase text-3xl">
-                {editingProduct.isNew ? 'Add New Product' : 'Edit Product'}
-              </h3>
-              <button type="button" onClick={() => setEditingProduct(null)} aria-label="Close editor">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Name</span>
-                <input
-                  type="text"
-                  required
-                  value={editingProduct.name}
-                  onChange={(e) =>
-                    setEditingProduct({
-                      ...editingProduct,
-                      name: e.target.value,
-                      slug: editingProduct.isNew ? slugify(e.target.value) : editingProduct.slug,
-                    })
-                  }
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Price (NGN ₦)</span>
-                <input
-                  type="number"
-                  min={1}
-                  required
-                  value={editingProduct.price}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, price: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm font-mono"
-                />
-              </label>
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Category</span>
-                <select
-                  value={editingProduct.category}
-                  onChange={(e) =>
-                    setEditingProduct({ ...editingProduct, category: e.target.value as ProductCategory })
-                  }
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
+            <form
+              onSubmit={handleSaveProduct}
+              className="bg-[#F5F2EB] rounded-t-[26px] sm:rounded-[28px] border border-white/80 shadow-2xl w-full max-w-2xl max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden"
+            >
+              <div className="shrink-0 flex items-center justify-between border-b border-[#0D0D0D]/15 px-5 sm:px-8 py-4 bg-[#F5F2EB]">
+                <h3 className="font-display font-bold uppercase text-2xl sm:text-3xl leading-none">
+                  {editingProduct.isNew ? 'Add New Product' : 'Edit Product'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setEditingProduct(null);
+                  }}
+                  aria-label="Close editor"
+                  className="w-9 h-9 rounded-[10px] border border-[#0D0D0D]/15 bg-white flex items-center justify-center hover:bg-[#0D0D0D] hover:text-white transition-colors"
                 >
-                  {PRODUCT_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Availability</span>
-                <select
-                  value={editingProduct.status}
-                  onChange={(e) =>
-                    setEditingProduct({ ...editingProduct, status: e.target.value as ProductStatus })
-                  }
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-                >
-                  {PRODUCT_STATUSES.map((st) => (
-                    <option key={st} value={st}>{st}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Slug</span>
-              <input
-                type="text"
-                required
-                value={editingProduct.slug}
-                onChange={(e) => setEditingProduct({ ...editingProduct, slug: slugify(e.target.value) })}
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-xs font-mono"
-              />
-            </label>
-
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Description</span>
-              <textarea
-                rows={3}
-                required
-                value={editingProduct.description}
-                onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-              />
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">
-                  Sizes (comma separated)
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={editingProduct.sizesText}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, sizesText: e.target.value })}
-                  placeholder={STANDARD_SIZES.join(', ')}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm font-mono"
-                />
-              </label>
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">
-                  Colours (comma separated)
-                </span>
-                <input
-                  type="text"
-                  value={editingProduct.colorsText}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, colorsText: e.target.value })}
-                  placeholder="Washed Black, Warm Cream"
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-                />
-              </label>
-            </div>
-
-            <div>
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-2">
-                Assign Collections
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {collections.map((col) => {
-                  const checked = editingProduct.collectionIds.includes(col.id);
-                  return (
-                    <button
-                      key={col.id}
-                      type="button"
-                      onClick={() =>
+              <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-5 space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Name</span>
+                    <input
+                      type="text"
+                      required
+                      value={editingProduct.name}
+                      onChange={(e) =>
                         setEditingProduct({
                           ...editingProduct,
-                          collectionIds: checked
-                            ? editingProduct.collectionIds.filter((id) => id !== col.id)
-                            : [...editingProduct.collectionIds, col.id],
+                          name: e.target.value,
+                          slug: editingProduct.isNew ? slugify(e.target.value) : editingProduct.slug,
                         })
                       }
-                      className={`px-3 py-1.5 text-xs font-semibold border transition-colors ${
-                        checked
-                          ? 'bg-[#0D0D0D] text-white border-[#0D0D0D]'
-                          : 'bg-white text-[#0D0D0D]/75 border-[#0D0D0D]/20'
-                      }`}
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="flex items-center justify-between font-mono text-[11px] uppercase text-[#0D0D0D]/60 mb-1">
+                      <span>Price (NGN ₦)</span>
+                      {Number.isFinite(parsePriceInput(editingProduct.price)) &&
+                        parsePriceInput(editingProduct.price) > 0 && (
+                          <span className="text-[#E83D1F] font-semibold tabular-nums">
+                            {formatNaira(parsePriceInput(editingProduct.price))}
+                          </span>
+                        )}
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      placeholder="35000"
+                      value={editingProduct.price}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          price: e.target.value.replace(/[^\d,]/g, ''),
+                        })
+                      }
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Category</span>
+                    <select
+                      value={editingProduct.category}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, category: e.target.value as ProductCategory })
+                      }
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
                     >
-                      {col.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      {PRODUCT_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Availability</span>
+                    <select
+                      value={editingProduct.status}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, status: e.target.value as ProductStatus })
+                      }
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                    >
+                      {PRODUCT_STATUSES.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
 
-            <div className="space-y-2">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">
-                  Product Image URLs (one per line, https:// or /src/assets/...)
-                </span>
-                <textarea
-                  rows={3}
-                  required
-                  value={editingProduct.imagesText}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, imagesText: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-xs font-mono"
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Slug (auto-filled from name)</span>
+                  <input
+                    type="text"
+                    required
+                    value={editingProduct.slug}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, slug: slugify(e.target.value) })}
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-xs font-mono focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Description</span>
+                  <textarea
+                    rows={3}
+                    required
+                    value={editingProduct.description}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">
+                      Sizes (comma separated)
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={editingProduct.sizesText}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, sizesText: e.target.value })}
+                      placeholder={STANDARD_SIZES.join(', ')}
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">
+                      Colours (comma separated)
+                    </span>
+                    <input
+                      type="text"
+                      value={editingProduct.colorsText}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, colorsText: e.target.value })}
+                      placeholder="Washed Black, Warm Cream"
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                </div>
+
+                <div>
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-2">
+                    Assign Collections
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {collections.map((col) => {
+                      const checked = editingProduct.collectionIds.includes(col.id);
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() =>
+                            setEditingProduct({
+                              ...editingProduct,
+                              collectionIds: checked
+                                ? editingProduct.collectionIds.filter((id) => id !== col.id)
+                                : [...editingProduct.collectionIds, col.id],
+                            })
+                          }
+                          className={`rounded-[10px] px-3 py-2 text-xs font-semibold border transition-colors ${
+                            checked
+                              ? 'bg-[#0D0D0D] text-white border-[#0D0D0D]'
+                              : 'bg-white text-[#0D0D0D]/75 border-[#0D0D0D]/20'
+                          }`}
+                        >
+                          {col.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <ProductPhotosManager
+                  images={editingProduct.images}
+                  onChange={(images) => setEditingProduct({ ...editingProduct, images })}
                 />
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {STUDIO_ASSET_OPTIONS.map((opt) => (
+
+                <label className="inline-flex items-center gap-2.5 text-sm font-semibold py-1">
+                  <input
+                    type="checkbox"
+                    checked={editingProduct.featured}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, featured: e.target.checked })}
+                    className="w-4 h-4 accent-[#E83D1F]"
+                  />
+                  <span>Feature on Homepage</span>
+                </label>
+              </div>
+
+              <div className="shrink-0 px-5 sm:px-8 py-4 border-t border-[#0D0D0D]/15 bg-[#F5F2EB] space-y-3">
+                {modalError && (
+                  <div className="rounded-[12px] bg-[#E83D1F] text-white px-3.5 py-2.5 text-xs font-medium flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{modalError}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-end gap-3">
                   <button
-                    key={opt.url}
                     type="button"
-                    onClick={() =>
-                      setEditingProduct({
-                        ...editingProduct,
-                        imagesText: editingProduct.imagesText.trim()
-                          ? `${editingProduct.imagesText.trim()}\n${opt.url}`
-                          : opt.url,
+                    onClick={() => {
+                      setModalError(null);
+                      setEditingProduct(null);
+                    }}
+                    className="rounded-[12px] px-5 py-2.5 border border-[#0D0D0D]/20 bg-white text-xs font-semibold uppercase tracking-[0.12em] min-h-[42px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-[12px] px-6 py-2.5 bg-[#E83D1F] text-white text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#0D0D0D] transition-colors disabled:opacity-60 min-h-[42px]"
+                  >
+                    {busy ? 'Saving...' : 'Save Product'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {/* COLLECTION EDITOR MODAL (Portaled above sticky Header) */}
+      {editingCollection &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[110] bg-[#0D0D0D]/65 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingCollection.isNew ? 'New Collection' : 'Edit Collection'}
+          >
+            <form
+              onSubmit={handleSaveCollection}
+              className="bg-[#F5F2EB] rounded-t-[26px] sm:rounded-[28px] border border-white/80 shadow-2xl w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
+            >
+              <div className="shrink-0 flex items-center justify-between border-b border-[#0D0D0D]/15 px-5 sm:px-8 py-4 bg-[#F5F2EB]">
+                <h3 className="font-display font-bold uppercase text-2xl sm:text-3xl leading-none">
+                  {editingCollection.isNew ? 'New Collection' : 'Edit Collection'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setEditingCollection(null);
+                  }}
+                  aria-label="Close editor"
+                  className="w-9 h-9 rounded-[10px] border border-[#0D0D0D]/15 bg-white flex items-center justify-center hover:bg-[#0D0D0D] hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-5 space-y-4">
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Collection Name</span>
+                  <input
+                    type="text"
+                    required
+                    value={editingCollection.name}
+                    onChange={(e) =>
+                      setEditingCollection({
+                        ...editingCollection,
+                        name: e.target.value,
+                        slug: editingCollection.isNew ? slugify(e.target.value) : editingCollection.slug,
                       })
                     }
-                    className="text-[11px] px-2 py-1 bg-white border border-[#0D0D0D]/15 hover:border-[#E83D1F]"
-                  >
-                    + {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-sm font-semibold">
-              <input
-                type="checkbox"
-                checked={editingProduct.featured}
-                onChange={(e) => setEditingProduct({ ...editingProduct, featured: e.target.checked })}
-                className="w-4 h-4 accent-[#E83D1F]"
-              />
-              <span>Feature on Homepage</span>
-            </label>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#0D0D0D]/15">
-              <button
-                type="button"
-                onClick={() => setEditingProduct(null)}
-                className="px-5 py-2.5 border border-[#0D0D0D]/20 text-xs font-semibold uppercase tracking-[0.12em]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-6 py-2.5 bg-[#E83D1F] text-white text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#0D0D0D] transition-colors disabled:opacity-60"
-              >
-                {busy ? 'Saving...' : 'Save Product'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* COLLECTION EDITOR MODAL */}
-      {editingCollection && (
-        <div className="fixed inset-0 z-50 bg-[#0D0D0D]/60 backdrop-blur-md flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form
-            onSubmit={handleSaveCollection}
-            className="bg-[#F5F2EB]/95 backdrop-blur-2xl rounded-[28px] border border-white/80 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[#0D0D0D]/15 pb-4">
-              <h3 className="font-display font-bold uppercase text-3xl">
-                {editingCollection.isNew ? 'New Collection' : 'Edit Collection'}
-              </h3>
-              <button type="button" onClick={() => setEditingCollection(null)} aria-label="Close editor">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Collection Name</span>
-              <input
-                type="text"
-                required
-                value={editingCollection.name}
-                onChange={(e) =>
-                  setEditingCollection({
-                    ...editingCollection,
-                    name: e.target.value,
-                    slug: editingCollection.isNew ? slugify(e.target.value) : editingCollection.slug,
-                  })
-                }
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Slug</span>
-                <input
-                  type="text"
-                  required
-                  value={editingCollection.slug}
-                  onChange={(e) => setEditingCollection({ ...editingCollection, slug: slugify(e.target.value) })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-xs font-mono"
-                />
-              </label>
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Sort Order</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={editingCollection.sortOrder}
-                  onChange={(e) => setEditingCollection({ ...editingCollection, sortOrder: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm font-mono"
-                />
-              </label>
-            </div>
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Description</span>
-              <textarea
-                rows={3}
-                required
-                value={editingCollection.description}
-                onChange={(e) => setEditingCollection({ ...editingCollection, description: e.target.value })}
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="space-y-2">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Banner Image URL</span>
-                <input
-                  type="text"
-                  required
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Slug</span>
+                    <input
+                      type="text"
+                      required
+                      value={editingCollection.slug}
+                      onChange={(e) => setEditingCollection({ ...editingCollection, slug: slugify(e.target.value) })}
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-xs font-mono focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Sort Order</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={editingCollection.sortOrder}
+                      onChange={(e) => setEditingCollection({ ...editingCollection, sortOrder: e.target.value })}
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                </div>
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Description</span>
+                  <textarea
+                    rows={3}
+                    required
+                    value={editingCollection.description}
+                    onChange={(e) => setEditingCollection({ ...editingCollection, description: e.target.value })}
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+                <SingleImageManager
+                  label="Banner Image"
                   value={editingCollection.bannerImage}
-                  onChange={(e) => setEditingCollection({ ...editingCollection, bannerImage: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-xs font-mono"
+                  onChange={(url) => setEditingCollection({ ...editingCollection, bannerImage: url })}
                 />
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {STUDIO_ASSET_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.url}
-                    type="button"
-                    onClick={() => setEditingCollection({ ...editingCollection, bannerImage: opt.url })}
-                    className="text-[11px] px-2 py-1 bg-white border border-[#0D0D0D]/15 hover:border-[#E83D1F]"
-                  >
-                    {opt.label}
-                  </button>
-                ))}
               </div>
-            </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-[#0D0D0D]/15">
-              <button
-                type="button"
-                onClick={() => setEditingCollection(null)}
-                className="px-5 py-2.5 border border-[#0D0D0D]/20 text-xs font-semibold uppercase"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-6 py-2.5 bg-[#E83D1F] text-white text-xs font-bold uppercase tracking-[0.14em]"
-              >
-                {busy ? 'Saving...' : 'Save Collection'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+              <div className="shrink-0 px-5 sm:px-8 py-4 border-t border-[#0D0D0D]/15 bg-[#F5F2EB] space-y-3">
+                {modalError && (
+                  <div className="rounded-[12px] bg-[#E83D1F] text-white px-3.5 py-2.5 text-xs font-medium flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{modalError}</span>
+                  </div>
+                )}
+                <div className="flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalError(null);
+                      setEditingCollection(null);
+                    }}
+                    className="rounded-[12px] px-5 py-2.5 border border-[#0D0D0D]/20 bg-white text-xs font-semibold uppercase min-h-[42px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-[12px] px-6 py-2.5 bg-[#E83D1F] text-white text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#0D0D0D] transition-colors disabled:opacity-60 min-h-[42px]"
+                  >
+                    {busy ? 'Saving...' : 'Save Collection'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
-      {/* STYLE INSPO EDITOR MODAL */}
-      {editingLook && (
-        <div className="fixed inset-0 z-50 bg-[#0D0D0D]/60 backdrop-blur-md flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <form
-            onSubmit={handleSaveLook}
-            className="bg-[#F5F2EB]/95 backdrop-blur-2xl rounded-[28px] border border-white/80 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-4"
+      {/* STYLE INSPO EDITOR MODAL (Portaled above sticky Header) */}
+      {editingLook &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[110] bg-[#0D0D0D]/65 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingLook.isNew ? 'Add Style Inspo Look' : 'Edit Look'}
           >
-            <div className="flex items-center justify-between border-b border-[#0D0D0D]/15 pb-4">
-              <h3 className="font-display font-bold uppercase text-3xl">
-                {editingLook.isNew ? 'Add Style Inspo Look' : 'Edit Look'}
-              </h3>
-              <button type="button" onClick={() => setEditingLook(null)} aria-label="Close editor">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            <form
+              onSubmit={handleSaveLook}
+              className="bg-[#F5F2EB] rounded-t-[26px] sm:rounded-[28px] border border-white/80 shadow-2xl w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
+            >
+              <div className="shrink-0 flex items-center justify-between border-b border-[#0D0D0D]/15 px-5 sm:px-8 py-4 bg-[#F5F2EB]">
+                <h3 className="font-display font-bold uppercase text-2xl sm:text-3xl leading-none">
+                  {editingLook.isNew ? 'Add Style Inspo Look' : 'Edit Look'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
+                    setEditingLook(null);
+                  }}
+                  aria-label="Close editor"
+                  className="w-9 h-9 rounded-[10px] border border-[#0D0D0D]/15 bg-white flex items-center justify-center hover:bg-[#0D0D0D] hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Look Title</span>
-              <input
-                type="text"
-                required
-                value={editingLook.title}
-                onChange={(e) => setEditingLook({ ...editingLook, title: e.target.value })}
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Location</span>
-                <input
-                  type="text"
-                  value={editingLook.location}
-                  onChange={(e) => setEditingLook({ ...editingLook, location: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Sort Order</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={editingLook.sortOrder}
-                  onChange={(e) => setEditingLook({ ...editingLook, sortOrder: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm font-mono"
-                />
-              </label>
-            </div>
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Caption</span>
-              <textarea
-                rows={2}
-                required
-                value={editingLook.caption}
-                onChange={(e) => setEditingLook({ ...editingLook, caption: e.target.value })}
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block">
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Styling Notes</span>
-              <textarea
-                rows={2}
-                value={editingLook.stylingNotes}
-                onChange={(e) => setEditingLook({ ...editingLook, stylingNotes: e.target.value })}
-                className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="space-y-2">
-              <label className="block">
-                <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Image URL</span>
-                <input
-                  type="text"
-                  required
+              <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-5 space-y-4">
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Look Title</span>
+                  <input
+                    type="text"
+                    required
+                    value={editingLook.title}
+                    onChange={(e) => setEditingLook({ ...editingLook, title: e.target.value })}
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Location</span>
+                    <input
+                      type="text"
+                      value={editingLook.location}
+                      onChange={(e) => setEditingLook({ ...editingLook, location: e.target.value })}
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Sort Order</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={editingLook.sortOrder}
+                      onChange={(e) => setEditingLook({ ...editingLook, sortOrder: e.target.value })}
+                      className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-[#E83D1F]"
+                    />
+                  </label>
+                </div>
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Caption</span>
+                  <textarea
+                    rows={2}
+                    required
+                    value={editingLook.caption}
+                    onChange={(e) => setEditingLook({ ...editingLook, caption: e.target.value })}
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-1">Styling Notes</span>
+                  <textarea
+                    rows={2}
+                    value={editingLook.stylingNotes}
+                    onChange={(e) => setEditingLook({ ...editingLook, stylingNotes: e.target.value })}
+                    className="w-full rounded-[10px] bg-white border border-[#0D0D0D]/20 px-3 py-2.5 text-sm focus:outline-none focus:border-[#E83D1F]"
+                  />
+                </label>
+                <SingleImageManager
+                  label="Look Photo"
                   value={editingLook.image}
-                  onChange={(e) => setEditingLook({ ...editingLook, image: e.target.value })}
-                  className="w-full bg-white border border-[#0D0D0D]/20 px-3 py-2 text-xs font-mono"
+                  onChange={(url) => setEditingLook({ ...editingLook, image: url })}
                 />
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {STUDIO_ASSET_OPTIONS.map((opt) => (
+
+                <div>
+                  <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-2">
+                    Link Shop Pieces (up to 8)
+                  </span>
+                  <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                    {products.map((p) => {
+                      const checked = editingLook.linkedProductIds.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() =>
+                            setEditingLook({
+                              ...editingLook,
+                              linkedProductIds: checked
+                                ? editingLook.linkedProductIds.filter((id) => id !== p.id)
+                                : editingLook.linkedProductIds.length < 8
+                                ? [...editingLook.linkedProductIds, p.id]
+                                : editingLook.linkedProductIds,
+                            })
+                          }
+                          className={`rounded-[8px] px-2.5 py-1.5 text-xs border ${
+                            checked
+                              ? 'bg-[#0D0D0D] text-white border-[#0D0D0D]'
+                              : 'bg-white text-[#0D0D0D]/75 border-[#0D0D0D]/20'
+                          }`}
+                        >
+                          {p.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="shrink-0 px-5 sm:px-8 py-4 border-t border-[#0D0D0D]/15 bg-[#F5F2EB] space-y-3">
+                {modalError && (
+                  <div className="rounded-[12px] bg-[#E83D1F] text-white px-3.5 py-2.5 text-xs font-medium flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{modalError}</span>
+                  </div>
+                )}
+                <div className="flex justify-end gap-3">
                   <button
-                    key={opt.url}
                     type="button"
-                    onClick={() => setEditingLook({ ...editingLook, image: opt.url })}
-                    className="text-[11px] px-2 py-1 bg-white border border-[#0D0D0D]/15 hover:border-[#E83D1F]"
+                    onClick={() => {
+                      setModalError(null);
+                      setEditingLook(null);
+                    }}
+                    className="rounded-[12px] px-5 py-2.5 border border-[#0D0D0D]/20 bg-white text-xs font-semibold uppercase min-h-[42px]"
                   >
-                    {opt.label}
+                    Cancel
                   </button>
-                ))}
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-[12px] px-6 py-2.5 bg-[#E83D1F] text-white text-xs font-bold uppercase tracking-[0.14em] hover:bg-[#0D0D0D] transition-colors disabled:opacity-60 min-h-[42px]"
+                  >
+                    {busy ? 'Saving...' : 'Save Look'}
+                  </button>
+                </div>
               </div>
-            </div>
-
-            <div>
-              <span className="font-mono text-[11px] uppercase text-[#0D0D0D]/60 block mb-2">
-                Link Shop Pieces (up to 8)
-              </span>
-              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                {products.map((p) => {
-                  const checked = editingLook.linkedProductIds.includes(p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() =>
-                        setEditingLook({
-                          ...editingLook,
-                          linkedProductIds: checked
-                            ? editingLook.linkedProductIds.filter((id) => id !== p.id)
-                            : editingLook.linkedProductIds.length < 8
-                            ? [...editingLook.linkedProductIds, p.id]
-                            : editingLook.linkedProductIds,
-                        })
-                      }
-                      className={`px-2.5 py-1 text-xs border ${
-                        checked
-                          ? 'bg-[#0D0D0D] text-white border-[#0D0D0D]'
-                          : 'bg-white text-[#0D0D0D]/75 border-[#0D0D0D]/20'
-                      }`}
-                    >
-                      {p.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4 border-t border-[#0D0D0D]/15">
-              <button
-                type="button"
-                onClick={() => setEditingLook(null)}
-                className="px-5 py-2.5 border border-[#0D0D0D]/20 text-xs font-semibold uppercase"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-6 py-2.5 bg-[#E83D1F] text-white text-xs font-bold uppercase tracking-[0.14em]"
-              >
-                {busy ? 'Saving...' : 'Save Look'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

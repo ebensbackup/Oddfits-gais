@@ -323,6 +323,34 @@
         }
       },
       "required": ["email", "role"]
+    },
+    "PushSubscriber": {
+      "title": "PushSubscriber",
+      "description": "Opted-in device subscription for ODD. FITS drop alerts and push notifications.",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios", "desktop", "other"]
+        },
+        "subscribed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["token", "platform", "subscribed", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -345,6 +373,10 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Protected list of additional administrator UIDs; read only by self or admin, no client writes."
+    },
+    "/pushSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/PushSubscriber" },
+      "description": "Opted-in push notification tokens; write-only create for shoppers, read/list/delete strictly admin-only."
     }
   }
 }

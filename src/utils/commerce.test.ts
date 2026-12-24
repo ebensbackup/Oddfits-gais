@@ -8,8 +8,10 @@ import {
   calculateCartSubtotal,
   filterAndSortProducts,
   formatNaira,
+  getDirectImageLinkHint,
   getNonEmptyCollections,
   normalizeWhatsAppDigits,
+  parsePriceInput,
   slugify,
   validateProductInput,
   validateSiteSettingsInput,
@@ -206,4 +208,21 @@ test('slugify and validation enforce blueprint constraints', () => {
     locationText: 'Jos, Nigeria',
   });
   assert.equal(validSettings.valid, true);
+});
+
+test('parsePriceInput handles commas, Naira symbol, whitespace, and empty input', () => {
+  assert.equal(parsePriceInput('45000'), 45000);
+  assert.equal(parsePriceInput('45,000'), 45000);
+  assert.equal(parsePriceInput('₦ 68,500'), 68500);
+  assert.ok(Number.isNaN(parsePriceInput('')));
+  assert.ok(Number.isNaN(parsePriceInput('   ')));
+});
+
+test('getDirectImageLinkHint flags viewer/drive links and allows direct image URLs', () => {
+  assert.ok(getDirectImageLinkHint('https://ibb.co/abc123'));
+  assert.ok(getDirectImageLinkHint('https://postimg.cc/xyz789'));
+  assert.ok(getDirectImageLinkHint('https://drive.google.com/file/d/123/view'));
+  assert.equal(getDirectImageLinkHint('https://i.ibb.co/abc123/tee.jpg'), null);
+  assert.equal(getDirectImageLinkHint('https://i.postimg.cc/xyz789/cap.png'), null);
+  assert.equal(getDirectImageLinkHint('/src/assets/images/test.jpg'), null);
 });

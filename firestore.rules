@@ -133,6 +133,14 @@ service cloud.firestore {
         && isValidString(data.ownerId, 1, 128);
     }
 
+    function isValidPushSubscriber(data) {
+      return isValidString(data.token, 1, 512)
+        && data.platform in ['android', 'ios', 'desktop', 'other']
+        && data.subscribed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Admin registry (server/console managed only)
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (
@@ -273,6 +281,31 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    // Opted-in push notification subscribers (strict token isolation)
+    match /pushSubscribers/{subscriberId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subscriberId)
+        && incoming().keys().hasAll([
+          'token', 'platform', 'subscribed', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'token', 'platform', 'subscribed', 'createdAt', 'updatedAt'
+        ])
+        && isValidPushSubscriber(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(subscriberId)
+        && isValidPushSubscriber(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().token == existing().token
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly([
+          'platform', 'subscribed', 'updatedAt'
+        ]));
+      allow delete: if isAdmin() && isValidId(subscriberId);
     }
   }
 }

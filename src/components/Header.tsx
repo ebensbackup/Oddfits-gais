@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import type { PageRoute } from '../types/store';
 import { BrandLogo } from './BrandLogo';
+import { NotificationToggle } from './NotificationToggle';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -194,6 +195,7 @@ export function Header({
                 variant="menu"
                 onAction={() => setMobileMenuOpen(false)}
               />
+              <NotificationToggle variant="menu" />
             </nav>
           )}
 

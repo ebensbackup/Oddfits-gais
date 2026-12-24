@@ -22,6 +22,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { NotificationToast } from './components/NotificationToast';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { AboutPage } from './pages/AboutPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
@@ -402,6 +403,7 @@ export default function App() {
         />
 
         <OfflineIndicator />
+        <NotificationToast />
       </div>
     </ErrorBoundary>
   );
